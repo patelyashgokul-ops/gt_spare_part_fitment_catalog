@@ -1,5 +1,6 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
+from odoo.fields import Domain
 from .website_fitment import positive_int
 
 
@@ -23,6 +24,28 @@ class Garage(models.Model):
 
     _active_identity = models.UniqueIndex('(user_id, website_id, vehicle_config_id, manufacturing_year) WHERE active')
     _default_identity = models.UniqueIndex('(user_id, website_id) WHERE active AND is_default')
+
+    def _request_website(self):
+        from odoo.http import request
+        if not self.env.su and request:
+            if request.is_frontend:
+                return request.env.website
+            if not self.env.user._is_internal():
+                raise AccessError(_('Use My Garage on the website to manage your vehicles.'))
+        return self.env['website']
+
+    def check_access(self, operation):
+        result = super().check_access(operation)
+        website = self._request_website()
+        if website and any(r.website_id != website or r.company_id != website.company_id for r in self.sudo()):
+            raise AccessError(_('Garage vehicle unavailable.'))
+        return result
+
+    def _search(self, domain, *args, **kwargs):
+        website = self._request_website()
+        if website:
+            domain = Domain(domain) & Domain('website_id', '=', website.id) & Domain('company_id', '=', website.company_id.id)
+        return super()._search(domain, *args, **kwargs)
 
     @api.depends('vehicle_config_id', 'vehicle_config_id.active', 'vehicle_config_id.year_from',
                  'vehicle_config_id.year_to', 'vehicle_config_id.model_id.active',
@@ -77,6 +100,9 @@ class Garage(models.Model):
             if vals.get('user_id', self.env.uid) != self.env.uid:
                 raise AccessError(_('Garage ownership cannot be assigned.'))
             website = self.env['website'].browse(positive_int(vals.get('website_id'))).exists()
+            current_website = self._request_website()
+            if current_website and website != current_website:
+                raise AccessError(_('Garage vehicle unavailable.'))
             if not website or not website.fitment_enable_my_garage:
                 raise ValidationError(_('Garage unavailable.'))
             if vals.get('company_id', website.company_id.id) != website.company_id.id:

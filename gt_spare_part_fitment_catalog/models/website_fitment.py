@@ -30,7 +30,9 @@ class Website(models.Model):
 
     def _fitment_service(self):
         self.ensure_one()
-        return self.env['gt.fitment.website.service'].with_context(allowed_company_ids=[self.company_id.id], website_id=self.id)
+        # Keep the visitor's standard product access context. Only the narrowly
+        # elevated catalog engine switches to the trusted website company.
+        return self.env['gt.fitment.website.service'].with_context(website_id=self.id)
 
 
 class PublicService(models.AbstractModel):
