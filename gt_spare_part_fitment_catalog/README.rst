@@ -208,7 +208,8 @@ source metadata. Database administrators are outside this application guarantee.
 
 Verification records the responsible manager and actual time. It means the
 manager approved the supplied evidence, not manufacturer certification or an
-independent safety guarantee. Review notes are mandatory. Source-only references
+independent safety guarantee. Review notes are mandatory. Under the default
+documentary-evidence policy, source-only references
 must describe a document/catalogue location or recorded test (at least 12
 characters); a short part number is not sufficient. Evidence attachments must be
 private, token-free and attached to the same mapping/company. Historical files
