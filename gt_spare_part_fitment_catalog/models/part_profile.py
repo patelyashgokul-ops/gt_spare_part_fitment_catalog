@@ -1,0 +1,25 @@
+from odoo import api, fields, models, _
+from odoo.exceptions import ValidationError
+class PartProfile(models.Model):
+    _name = 'gt.fitment.part.profile'
+    _inherit = 'gt.fitment.catalog.base'
+    _description = 'Company Product Variant Fitment Profile'
+    _rec_name = 'product_id'
+    product_id = fields.Many2one('product.product', required=True, index=True, check_company=True, ondelete='restrict')
+    product_tmpl_id = fields.Many2one(related='product_id.product_tmpl_id')
+    fitment_required = fields.Boolean(default=False, help='Reserved for Phase 3. No sales guard is active in Phase 1.')
+    catalog_notes = fields.Text()
+    mapping_ids = fields.One2many('gt.fitment.mapping', 'profile_id')
+    reference_ids = fields.One2many('gt.fitment.reference', 'profile_id')
+    _profile_unique = models.Constraint('UNIQUE(product_id, company_id)', 'A variant can have only one profile per company, including archived profiles.')
+    @api.constrains('product_id', 'company_id')
+    def _product_company(self):
+        for rec in self:
+            if rec.product_id.company_id and rec.product_id.company_id != rec.company_id:
+                raise ValidationError(_('Product must be shared or owned by the profile company.'))
+    def write(self, vals):
+        if 'product_id' in vals and any(r.product_id.id != vals['product_id'] for r in self):
+            raise ValidationError(_('Profile product identity cannot be changed.'))
+        return super().write(vals)
+    def _child_links(self):
+        return [('gt.fitment.mapping', 'profile_id'), ('gt.fitment.reference', 'profile_id')]

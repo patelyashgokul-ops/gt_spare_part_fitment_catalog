@@ -1,0 +1,97 @@
+from odoo import api, fields, models, _
+from odoo.exceptions import AccessError, ValidationError, UserError
+
+PREFIX = 'gt_spare_part_fitment_catalog.'
+def normalize(value):
+    return (value or '').strip().casefold()
+
+class CatalogBase(models.AbstractModel):
+    _name = 'gt.fitment.catalog.base'
+    _description = 'Company isolated catalog foundation'
+    _check_company_auto = True
+
+    company_id = fields.Many2one('res.company', required=True, default=lambda s: s.env.company, index=True, ondelete='restrict')
+    active = fields.Boolean(default=True, index=True)
+
+    def _authorize_company(self, company_ids):
+        # env.companies validates allowed_company_ids against actual user membership.
+        allowed = set(self.env.companies.ids) & set(self.env.user.company_ids.ids)
+        if not self.env.su and not set(company_ids) <= allowed:
+            raise AccessError(_('Choose an authorized operating company.'))
+
+    def _serialize(self, company_ids):
+        self._authorize_company(company_ids)
+        # A real row UPDATE is essential under Odoo REPEATABLE READ: concurrent
+        # stale snapshots fail with SerializationFailure and must retry.
+        # Advisory locks alone would leave stale snapshots able to miss overlaps.
+        for company_id in sorted(set(company_ids)):
+            self.env.cr.execute('UPDATE res_company SET write_date = write_date WHERE id = %s', [company_id])
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        vals_list = [dict(vals) for vals in vals_list]
+        self._serialize([v.get('company_id') or self.env.company.id for v in vals_list])
+        for vals in vals_list:
+            for key in ('name', 'code'):
+                if key in self._fields and key in vals:
+                    vals[key] = (vals[key] or '').strip()
+            vals.pop('normalized_code', None)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        self.check_access('write')
+        self._serialize(self.company_id.ids + ([vals['company_id']] if vals.get('company_id') else []))
+        if 'company_id' in vals and any(r.company_id.id != vals['company_id'] for r in self):
+            raise ValidationError(_('Catalog company cannot be changed; create a new record.'))
+        if 'active' in vals and not self.env.su and not self.env.user.has_group(PREFIX + 'group_manager'):
+            raise AccessError(_('Only a fitment manager can archive or restore catalog records.'))
+        vals = dict(vals)
+        for key in ('name', 'code'):
+            if key in vals:
+                vals[key] = (vals[key] or '').strip()
+        vals.pop('normalized_code', None)
+        result = super().write(vals)
+        if 'active' in vals and not vals['active']:
+            for model, field in self._child_links():
+                if self.env[model].with_context(active_test=False).search_count([(field, 'in', self.ids), ('active', '=', True)]):
+                    raise ValidationError(_('Archive active dependent catalog records first.'))
+        return result
+
+    def _child_links(self):
+        return []
+
+    @api.constrains('company_id', 'active')
+    def _validate_company(self):
+        self._authorize_company(self.company_id.ids)
+
+    @api.ondelete(at_uninstall=False)
+    def _preserve_history(self):
+        raise UserError(_('Catalog history is preserved. Archive records instead of deleting them.'))
+
+class CodedMaster(models.AbstractModel):
+    _name = 'gt.fitment.coded.master'
+    _inherit = 'gt.fitment.catalog.base'
+    _description = 'Normalized catalog identity'
+    _order = 'name, id'
+    name = fields.Char(required=True, index=True)
+    code = fields.Char(required=True)
+    normalized_code = fields.Char(compute='_compute_code', store=True, index=True)
+    description = fields.Text()
+
+    @api.depends('code')
+    def _compute_code(self):
+        for rec in self:
+            rec.normalized_code = normalize(rec.code)
+
+    @api.constrains('name', 'code')
+    def _nonblank(self):
+        for rec in self:
+            if not normalize(rec.name) or not normalize(rec.code):
+                raise ValidationError(_('Name and code cannot be blank.'))
+
+    def _validate_parents(self, names):
+        for rec in self:
+            for name in names:
+                parent = rec[name]
+                if parent and (parent.company_id != rec.company_id or (rec.active and not parent.active)):
+                    raise ValidationError(_('Parents must belong to the same company and be active for active children.'))
