@@ -119,4 +119,9 @@
     <template id="garage_portal_link" inherit_id="portal.portal_my_home" name="My Garage portal link">
         <xpath expr="//div[hasclass('o_portal_docs')]" position="inside"><a t-if="website.fitment_enable_my_garage" href="/my/garage" class="list-group-item list-group-item-action p-3">My Garage — manage your saved vehicles</a></xpath>
     </template>
+    <template id="payment_review_status" inherit_id="website_sale.confirmation" name="Truthful unconfirmed payment notice">
+        <xpath expr="//t[@t-call='website_sale.checkout_layout']" position="inside">
+            <div t-if="order.state in ('draft', 'sent') and order.get_portal_last_transaction().state in ('done', 'authorized')" class="alert alert-warning" role="status">Your payment was received or authorized. Your order is not confirmed yet. Contact the seller for assistance with order review.</div>
+        </xpath>
+    </template>
 </odoo>

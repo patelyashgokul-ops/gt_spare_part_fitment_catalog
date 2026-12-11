@@ -1,6 +1,11 @@
+import logging
+from markupsafe import Markup
+from psycopg2.errors import SerializationFailure, DeadlockDetected
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from .catalog_base import PREFIX
+
+_logger = logging.getLogger(__name__)
 
 
 class SaleOrder(models.Model):
@@ -115,7 +120,10 @@ class PaymentTransaction(models.Model):
                 try:
                     with self.env.cr.savepoint():
                         order._website_fitment_guard()
-                except (UserError, ValidationError):
+                except (SerializationFailure, DeadlockDetected):
+                    raise
+                except Exception:
+                    _logger.warning('Website order %s held for fitment review after payment', order.id, exc_info=True)
                     blocked = True
                     # Keep provider state truthful; an activity is an operational hold,
                     # and the existing confirmation guard prevents stock procurement.
@@ -131,3 +139,8 @@ class PaymentTransaction(models.Model):
             if not blocked:
                 confirmed |= super(PaymentTransaction, transaction)._check_amount_and_confirm_order()
         return confirmed
+
+    def _get_status_message(self, *, order=None, **kwargs):
+        if order and order.website_id and order.state in ('draft', 'sent') and self.state in ('done', 'authorized'):
+            return Markup('<p>%s</p>') % _('Your payment was received or authorized. Your order is not confirmed yet. Contact the seller for assistance with order review.')
+        return super()._get_status_message(order=order, **kwargs)

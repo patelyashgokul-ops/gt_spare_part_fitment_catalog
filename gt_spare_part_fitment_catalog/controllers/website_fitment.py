@@ -33,6 +33,16 @@ def authorized_cart():
     return order
 
 
+def recovery_order(identity, token):
+    if not isinstance(token, str) or len(token) > 128:
+        raise NotFound()
+    order = request.env['sale.order'].sudo().search([('id', '=', positive_int(identity)),
+        ('website_id', '=', request.env.website.id), ('company_id', '=', request.env.website.company_id.id)], limit=1)
+    if not order or not consteq(order.access_token or '', token):
+        raise NotFound()
+    return order
+
+
 def session_selection():
     payload = request.session.get(SESSION_KEY, {}).get(str(request.env.website.id))
     if not payload:
@@ -86,6 +96,7 @@ def apply_selection(selection, expected, apply=False):
     order = authorized_cart()
     if order:
         order._fitment_lock()
+        authorized_cart()
     if expected != cart_revision(order):
         raise UserError(_('Your cart changed in another tab. Reload and review the current vehicle.'))
     old = (order.fitment_vehicle_config_id.id, order.fitment_manufacturing_year) if order else (False, 0)
@@ -104,6 +115,29 @@ def apply_selection(selection, expected, apply=False):
 
 
 class FitmentWebsite(Controller):
+    @route('/fitment/cart/recover', type='http', auth='public', website=True, methods=['POST'], csrf=True, sitemap=False)
+    def recover_cart(self, order_id=None, access_token=None, choice=None, **kw):
+        if choice == 'keep':
+            return request.redirect('/shop/cart')
+        if choice != 'recover':
+            raise NotFound()
+        recovered = recovery_order(order_id, access_token)
+        recovered._fitment_lock()
+        if recovered.state != 'draft' or recovered.get_portal_last_transaction().state in ('pending', 'authorized', 'done'):
+            raise NotFound()
+        recovered._check_not_partially_paid()
+        # Explicitly choose a whole cart. Both existing carts and all their products
+        # are retained; no line is reassigned between differing fitment contexts.
+        request.session['sale_order_id'] = recovered.id
+        request.session['website_sale_cart_quantity'] = recovered.cart_quantity
+        request.cart = recovered
+        try:
+            selected = service()._selection(recovered.fitment_vehicle_config_id.id, recovered.fitment_manufacturing_year) if recovered.fitment_vehicle_config_id else None
+        except (ValidationError, AccessError):
+            selected = None
+        save_session(selected)
+        return request.redirect('/shop/cart')
+
     @route('/fitment/options', type='http', auth='public', website=True, methods=['GET'], sitemap=False)
     def options(self, stage='types', **kw):
         try:
@@ -235,15 +269,13 @@ class FitmentCart(Cart):
         # The standard token grants recovery access, but never permission to merge
         # different vehicles or websites. Cancel/review through explicit cart actions.
         if id and access_token:
-            abandoned = request.env['sale.order'].sudo().search([('id', '=', positive_int(id)),
-                ('website_id', '=', request.env.website.id), ('company_id', '=', request.env.website.company_id.id)], limit=1)
-            if not abandoned or not consteq(abandoned.access_token or '', access_token):
-                raise NotFound()
+            abandoned = recovery_order(id, access_token)
             current = authorized_cart()
-            if current and current != abandoned and current.order_line and abandoned.order_line and (
+            if current and current != abandoned and abandoned.order_line and (
                 current.fitment_vehicle_config_id != abandoned.fitment_vehicle_config_id or
                 current.fitment_manufacturing_year != abandoned.fitment_manufacturing_year):
-                return request.render('gt_spare_part_fitment_catalog.fitment_error', {'message': _('These carts use different vehicles. Keep the current cart and contact the seller to review the saved cart.')}, status=409)
+                return private_render('gt_spare_part_fitment_catalog.cart_recovery_choice',
+                    {'recovered_order_id': abandoned.id, 'recovered_token': access_token}, status=409)
         return super().cart(id=id, access_token=access_token, **post)
 
 
