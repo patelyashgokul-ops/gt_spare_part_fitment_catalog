@@ -189,3 +189,10 @@ class FitmentWorkflow(models.Model):
             if not rec.activity_ids.filtered(lambda a: a.activity_type_id == self.env.ref('mail.mail_activity_data_todo') and a.user_id == user):
                 rec.activity_schedule('mail.mail_activity_data_todo', user_id=user.id, summary='Review proposed fitment revision' if rec.revision_of_id else 'Review fitment evidence')
         return True
+
+    def activity_schedule(self, act_type_xmlid='', date_deadline=None, summary='', note='', activity_user_id_fname='', **act_values):
+        self.check_access('write')
+        user = self.env['res.users'].browse(act_values.get('user_id') or self.env.uid)
+        if not user.active or not user.has_group(PREFIX+'group_manager') or any(rec.company_id not in user.company_ids for rec in self):
+            raise AccessError(_('Fitment review activities require a manager authorized for the record company.'))
+        return super().activity_schedule(act_type_xmlid, date_deadline, summary, note, activity_user_id_fname, **act_values)

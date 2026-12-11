@@ -7,6 +7,34 @@ class ProductProduct(models.Model):
     fitment_profile_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
     fitment_mapping_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
     fitment_reference_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
+    fitment_verified_count = fields.Integer(compute='_compute_fitment_states', compute_sudo=False, groups=PREFIX+'group_user')
+    fitment_pending_count = fields.Integer(compute='_compute_fitment_states', compute_sudo=False, groups=PREFIX+'group_user')
+    fitment_universal_count = fields.Integer(compute='_compute_fitment_states', compute_sudo=False, groups=PREFIX+'group_user')
+    fitment_incompatible_count = fields.Integer(compute='_compute_fitment_states', compute_sudo=False, groups=PREFIX+'group_user')
+
+    @api.depends_context('uid', 'company')
+    @api.depends('fitment_profile_ids.mapping_ids.active', 'fitment_profile_ids.mapping_ids.verification_state', 'fitment_profile_ids.active')
+    def _compute_fitment_states(self):
+        groups = self.env['gt.fitment.mapping']._read_group([
+            ('product_id', 'in', self.ids), ('company_id', '=', self.env.company.id),
+            ('profile_id.active', '=', True), ('active', '=', True)],
+            ['profile_id', 'verification_state', 'scope_type', 'applicability'], ['__count'])
+        totals = {}
+        for profile, state, scope, applicability, count in groups:
+            values = totals.setdefault(profile.product_id.id, [0, 0, 0, 0])
+            values[0] += count if state == 'verified' else 0
+            values[1] += count if state == 'draft' else 0
+            values[2] += count if state == 'verified' and scope == 'universal' else 0
+            values[3] += count if state == 'verified' and applicability == 'incompatible' else 0
+        for rec in self:
+            rec.fitment_verified_count, rec.fitment_pending_count, rec.fitment_universal_count, rec.fitment_incompatible_count = totals.get(rec.id, [0, 0, 0, 0])
+
+    def action_fitment_finder(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.env['gt.fitment.finder.wizard'].check_access('create')
+        return {'type':'ir.actions.act_window', 'res_model':'gt.fitment.finder.wizard', 'view_mode':'form',
+                'context':{'default_search_term':self.default_code or self.name, 'default_company_id':self.env.company.id}}
     @api.depends_context('uid', 'company')
     @api.depends('fitment_profile_ids.active', 'fitment_profile_ids.mapping_ids.active', 'fitment_profile_ids.mapping_ids.verification_state', 'fitment_profile_ids.reference_ids.active')
     def _compute_fitment_counts(self):

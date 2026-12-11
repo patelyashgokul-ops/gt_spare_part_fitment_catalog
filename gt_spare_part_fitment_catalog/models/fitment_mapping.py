@@ -26,7 +26,7 @@ class FitmentMapping(models.Model):
         vals_list = [self._add_missing_default_values(dict(vals)) for vals in vals_list]
         if any(v.get('verification_state', 'draft') != 'draft' for v in vals_list):
             raise AccessError(_('Use authorized verification actions.'))
-        if any(self._metadata_fields() & v.keys() for v in vals_list):
+        if any(any(v.get(k) for k in self._metadata_fields() - {'revision_number'}) or v.get('revision_number', 1) != 1 for v in vals_list):
             raise AccessError(_('Revision and verification metadata are managed by workflow actions.'))
         records = super().create(vals_list)
         records._history('draft_created')

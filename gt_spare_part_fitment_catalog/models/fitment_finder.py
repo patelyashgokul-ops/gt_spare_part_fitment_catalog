@@ -113,7 +113,7 @@ class FitmentFinderResult(models.TransientModel):
     wizard_id = fields.Many2one('gt.fitment.finder.wizard', required=True, ondelete='cascade', index=True)
     company_id = fields.Many2one('res.company', required=True)
     product_id = fields.Many2one('product.product', required=True)
-    product_name = fields.Char(related='product_id.display_name')
+    product_name = fields.Char(related='product_id.display_name', string='Product Name')
     default_code = fields.Char(related='product_id.default_code')
     compatibility_state = fields.Selection([('compatible','Compatible'),('incompatible','Incompatible'),('unknown','Unknown'),('not_required','Not Required')], required=True)
     reason_code = fields.Char()

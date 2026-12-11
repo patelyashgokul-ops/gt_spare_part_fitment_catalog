@@ -21,6 +21,11 @@
         <group string="Current Company Catalog" groups="gt_spare_part_fitment_catalog.group_user">
           <field name="fitment_mapping_count"/>
           <field name="fitment_reference_count"/>
+          <field name="fitment_verified_count" string="Verified mappings"/>
+          <field name="fitment_pending_count" string="Pending review"/>
+          <field name="fitment_universal_count" string="Universal mappings"/>
+          <field name="fitment_incompatible_count" string="Known incompatibilities"/>
+          <button name="action_fitment_finder" type="object" string="Check Vehicle Compatibility"/>
         </group>
       </xpath>
     </field>
