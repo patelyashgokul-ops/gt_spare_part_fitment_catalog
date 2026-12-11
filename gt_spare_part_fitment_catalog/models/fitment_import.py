@@ -345,8 +345,10 @@ class ImportBatch(models.Model):
                 for line, result in zip(self.line_ids, fresh):
                     record = None
                     for op in result['normalized_row_data']['operations']:
-                        vals = {k: tokens[v] if isinstance(v, str) and v in tokens else v for k, v in op['values'].items()}
-                        record = self.env[op['model']].create(vals)
+                        target = self.env[op['model']]
+                        vals = {k: tokens[v] if target._fields[k].type == 'many2one' and isinstance(v, str) and v in tokens else v
+                                for k, v in op['values'].items()}
+                        record = target.create(vals)
                         tokens[op['token']] = record.id
                         created += 1
                     skipped += not bool(result['normalized_row_data']['operations'])

@@ -9,6 +9,7 @@ from .vehicle_config import QUALIFIERS
 
 # A Python capability scoped to this cursor and exact orders; RPC context cannot forge it.
 _CONFIRMING = ContextVar('gt_fitment_confirmation', default=None)
+_CANCELLING = ContextVar('gt_fitment_cancellation', default=None)
 VEHICLE_FIELDS = {'fitment_vehicle_type_id', 'fitment_make_id', 'fitment_model_id',
                   'fitment_vehicle_config_id', 'fitment_manufacturing_year'}
 ORDER_INPUTS = VEHICLE_FIELDS | {'partner_id', 'company_id'}
@@ -165,8 +166,13 @@ class SaleOrder(models.Model):
             self._fitment_lock()
         if ORDER_INPUTS & vals.keys() and any(order.state == 'sale' and order._fitment_managed() for order in self):
             raise UserError(_('Fitment-relevant amendments require the standard cancellation/correction process and fresh confirmation.'))
-        if vals.get('state') == 'draft' and any(order.state == 'sale' and order._fitment_managed() for order in self):
+        confirmed_managed = self.filtered(lambda order: order.state == 'sale' and order._fitment_managed()) if 'state' in vals else self.browse()
+        if vals.get('state') in ('draft', 'sent') and confirmed_managed:
             raise UserError(_('Cancel the confirmed order through the standard process first.'))
+        if vals.get('state') == 'cancel' and confirmed_managed:
+            cancellation = _CANCELLING.get()
+            if cancellation is None or cancellation[0] is not self.env.cr or not set(confirmed_managed.ids) <= cancellation[1]:
+                raise UserError(_('Use the standard Cancel action so deliveries and approvals are cancelled together.'))
         result = super().write(vals)
         if ORDER_INPUTS & vals.keys() or vals.get('state') == 'cancel':
             self._invalidate_fitment_exceptions('Order vehicle, customer, company or state changed.')
@@ -226,6 +232,20 @@ class SaleOrder(models.Model):
         self.ensure_one()
         self.check_access('read')
         return {'type': 'ir.actions.act_window', 'res_model': 'gt.fitment.exception', 'view_mode': 'list,form', 'domain': [('order_id', '=', self.id)]}
+
+    def action_cancel(self):
+        self._fitment_lock()
+        with self.env.cr.savepoint():
+            return super().action_cancel()
+
+    def _action_cancel(self):
+        self._fitment_lock()
+        with self.env.cr.savepoint():
+            token = _CANCELLING.set((self.env.cr, set(self.ids)))
+            try:
+                return super()._action_cancel()
+            finally:
+                _CANCELLING.reset(token)
 
     def action_confirm(self):
         self._fitment_lock()
