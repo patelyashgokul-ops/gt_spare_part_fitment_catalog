@@ -312,7 +312,8 @@ class ImportBatch(models.Model):
         except ValidationError as exc:
             self._save(dict(state='validation_failed', failure_reason=str(exc), total_rows=0, valid_rows=0, warning_rows=0, duplicate_rows=0, error_rows=1, proposed_creations=0, payload_checksum=False))
             return False
-        super(ImportLine, self.env['gt.fitment.import.line']).create([dict(r, review_payload=r, batch_id=self.id, company_id=self.company_id.id) for r in results])
+        clean_context = {k: v for k, v in self.env.context.items() if not k.startswith('default_')}
+        super(ImportLine, self.env['gt.fitment.import.line'].with_context(clean_context)).create([dict(r, review_payload=r, batch_id=self.id, company_id=self.company_id.id) for r in results])
         counts = {state: sum(r['validation_state'] == state for r in results) for state in ('valid', 'warning', 'duplicate', 'error')}
         self._save(dict(state='validation_failed' if counts['error'] else 'validated', total_rows=len(results), valid_rows=counts['valid'], warning_rows=counts['warning'], duplicate_rows=counts['duplicate'], error_rows=counts['error'], proposed_creations=sum(len(r['normalized_row_data']['operations']) for r in results), validated_by_id=self.env.uid, validated_at=fields.Datetime.now(), payload_checksum=digest(results), failure_reason=False, validation_summary=json.dumps(counts)))
         return True

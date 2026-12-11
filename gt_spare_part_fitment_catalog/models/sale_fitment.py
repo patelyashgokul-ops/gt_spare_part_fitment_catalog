@@ -382,7 +382,7 @@ class FitmentException(models.Model):
         order = line.order_id
         vehicle = order.fitment_vehicle_config_id
         profile = self.env['gt.fitment.part.profile'].with_context(active_test=False).browse(decision['profile_id'])
-        mappings = self.env['gt.fitment.mapping'].search([('profile_id', '=', profile.id), ('active', '=', True), ('verification_state', '=', 'verified')]) if profile else self.env['gt.fitment.mapping']
+        mappings = self.env['gt.fitment.mapping'].browse(decision['mapping_ids'])
         return dict(company=order.company_id.id, order=order.id, line=line.id, customer=order.partner_id.id,
                     customer_name=order.partner_id.display_name, product=line.product_id.id, product_name=line.product_id.display_name,
                     sku=line.product_id.default_code, quantity=line.product_uom_qty, uom=line.product_uom_id.id, uom_name=line.product_uom_id.display_name,
@@ -419,7 +419,8 @@ class FitmentException(models.Model):
                     manufacturing_year=line.order_id.fitment_manufacturing_year, requested_by_id=self.env.uid,
                     requested_at=fields.Datetime.now(), request_reason=reason.strip(), evaluated_status=decision['state'],
                     evaluated_reason_code=decision['reason_code'], request_snapshot=snapshot, approval_fingerprint=digest(snapshot), state='requested')
-        rec = super(FitmentException, self).create(vals)
+        clean_context = {k: v for k, v in self.env.context.items() if not k.startswith('default_')}
+        rec = super(FitmentException, self.with_context(clean_context)).create(vals)
         rec._review_activity()
         return {'type': 'ir.actions.act_window', 'res_model': rec._name, 'res_id': rec.id, 'view_mode': 'form'}
 
