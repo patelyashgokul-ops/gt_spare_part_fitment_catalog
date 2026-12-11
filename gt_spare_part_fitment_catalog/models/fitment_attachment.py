@@ -9,6 +9,8 @@ class FitmentAttachment(models.Model):
     def _lock_fitment_mappings(self, targets=()):
         ids = set(targets)
         ids.update(rec.res_id for rec in self if rec.res_model == 'gt.fitment.mapping' and rec.res_id)
+        if not ids:
+            return
         mappings = self.env['gt.fitment.mapping'].browse(sorted(ids)).exists()
         mappings.check_access('write')
         mappings._serialize(mappings.company_id.ids)
@@ -47,7 +49,8 @@ class FitmentAttachment(models.Model):
         return records
 
     def write(self, vals):
-        targets = [vals['res_id']] if vals.get('res_model') == 'gt.fitment.mapping' and vals.get('res_id') else []
+        targets = [vals.get('res_id', rec.res_id) for rec in self
+                   if vals.get('res_model', rec.res_model) == 'gt.fitment.mapping' and vals.get('res_id', rec.res_id)]
         self._lock_fitment_mappings(targets)
         self._check_fitment_evidence(vals)
         if any(r.res_model == 'gt.fitment.mapping' and self.env['gt.fitment.mapping'].browse(r.res_id).verification_state != 'draft' for r in self):
