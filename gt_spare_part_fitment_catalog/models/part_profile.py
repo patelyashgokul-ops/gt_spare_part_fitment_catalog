@@ -14,6 +14,8 @@ class PartProfile(models.Model):
     _profile_unique = models.Constraint('UNIQUE(product_id, company_id)', 'A variant can have only one profile per company, including archived profiles.')
     @api.model_create_multi
     def create(self, vals_list):
+        self.check_access('create')
+        vals_list = [self._add_missing_default_values(dict(vals)) for vals in vals_list]
         products = self.env['product.product'].browse([v.get('product_id') for v in vals_list if v.get('product_id')])
         products.check_access('read')
         for template_id in sorted(products.product_tmpl_id.ids):

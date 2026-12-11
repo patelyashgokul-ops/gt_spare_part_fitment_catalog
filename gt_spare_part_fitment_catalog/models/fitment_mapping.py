@@ -23,6 +23,7 @@ class FitmentMapping(models.Model):
     _universal_unique = models.UniqueIndex("(profile_id, vehicle_type_id, year_from, year_to, applicability) WHERE scope_type = 'universal'", 'Duplicate universal vehicle-type mapping, including archived evidence.')
     @api.model_create_multi
     def create(self, vals_list):
+        vals_list = [self._add_missing_default_values(dict(vals)) for vals in vals_list]
         if any(v.get('verification_state', 'draft') != 'draft' for v in vals_list):
             raise AccessError(_('Verification transitions are disabled until Phase 2.'))
         return super().create(vals_list)

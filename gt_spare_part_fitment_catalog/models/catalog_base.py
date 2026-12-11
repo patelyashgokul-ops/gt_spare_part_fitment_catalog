@@ -44,7 +44,9 @@ class CatalogBase(models.AbstractModel):
     @api.model_create_multi
     def create(self, vals_list):
         self.check_access('create')
-        vals_list = [dict(vals) for vals in vals_list]
+        # Validate effective ORM defaults too: RPC/import callers control
+        # default_* context values, not just the explicit values dictionary.
+        vals_list = [self._add_missing_default_values(dict(vals)) for vals in vals_list]
         for vals in vals_list:
             self._validate_input(vals)
             if not vals.get('active', True) and not self.env.su and not self.env.user.has_group(PREFIX + 'group_manager'):
