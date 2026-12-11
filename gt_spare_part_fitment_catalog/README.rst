@@ -80,6 +80,13 @@ enable setting before operational use. Disabling general enforcement permits
 missing evidence under company policy but never overrides verified incompatibility.
 Only Fitment Managers can change requirements/archive profiles or change policy
 through the dedicated settings interface. Product requirement changes are tracked.
+Documentary source evidence is required by default for future mapping reviews.
+If a manager disables that requirement, verification still requires a source type
+and explicit manager review; without a source reference/file, the attestation must
+contain at least 12 characters. This policy choice is saved in immutable mapping
+history. Re-enabling it affects future reviews and does not rewrite earlier
+verification. Existing files always retain private access and review integrity.
+CSV imports retain their required source metadata under either policy.
 
 Eligible exceptions are restricted to NO_VERIFIED_MAPPING (the engine also
 reserves NO_FITMENT_PROFILE; an unmanaged product has no sales requirement).

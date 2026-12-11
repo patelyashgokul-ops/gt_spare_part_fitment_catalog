@@ -49,6 +49,7 @@ class FitmentWorkflow(models.Model):
                     revision_of_id=self.revision_of_id.id, source_type=self.source_type,
                     source_reference=self.source_reference, source_date=str(self.source_date),
                     attachment_ids=self.evidence_attachment_ids.ids,
+                    documentary_evidence_required=self.company_id.sudo().fitment_require_evidence,
                     verified_by_id=self.verified_by_id.id, verified_at=str(self.verified_at))
 
     def _history(self, event, previous=None, reason=None):
@@ -66,12 +67,15 @@ class FitmentWorkflow(models.Model):
 
     def _validate_evidence(self):
         for rec in self:
-            if not rec.source_type or not (rec.source_reference or '').strip() and not rec.evidence_attachment_ids:
+            require_document = rec.company_id.sudo().fitment_require_evidence
+            if not rec.source_type or require_document and not (rec.source_reference or '').strip() and not rec.evidence_attachment_ids:
                 raise ValidationError(_('A documented source reference or private evidence attachment is required.'))
-            if not rec.evidence_attachment_ids and len((rec.source_reference or '').strip()) < 12:
+            if require_document and not rec.evidence_attachment_ids and len((rec.source_reference or '').strip()) < 12:
                 raise ValidationError(_('Describe the document, catalogue location, or recorded test. A part number alone is not fitment evidence (minimum 12 characters).'))
             if not (rec.verification_notes or '').strip():
                 raise ValidationError(_('Record manager review notes explaining the applicability evidence.'))
+            if not require_document and not (rec.source_reference or '').strip() and not rec.evidence_attachment_ids and len((rec.verification_notes or '').strip()) < 12:
+                raise ValidationError(_('Without documentary evidence, record a meaningful manager attestation of at least 12 characters.'))
             rec.evidence_attachment_ids.check_access('read')
             for att in rec.evidence_attachment_ids:
                 if (att.public or att.access_token or att.company_id != rec.company_id

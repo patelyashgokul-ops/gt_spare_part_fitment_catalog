@@ -6,7 +6,7 @@ class ResCompany(models.Model):
     _inherit = 'res.company'
     fitment_validation_enabled = fields.Boolean(default=True, groups=PREFIX+'group_manager', help='Enforce required fitment checks on sales. Verified incompatibility always blocks, even when general enforcement is disabled.')
     fitment_unknown_policy = fields.Selection([('block', 'Block confirmation'), ('exception', 'Require manager-approved exception')], default='block', required=True, groups=PREFIX+'group_manager')
-    fitment_require_evidence = fields.Boolean(default=True, groups=PREFIX+'group_manager', help='Reserved for the Phase 2 verification workflow.')
+    fitment_require_evidence = fields.Boolean(default=True, groups=PREFIX+'group_manager', help='Require a documented source reference or private attachment for mapping verification. If disabled, an explicit manager attestation is still required. This applies to future reviews and does not rewrite historical verification.')
     def write(self, vals):
         if CONFIG_FIELDS & vals.keys() and not self.env.su:
             if not self.env.user.has_group(PREFIX+'group_manager') or not set(self.ids) <= set(self.env.companies.ids):
