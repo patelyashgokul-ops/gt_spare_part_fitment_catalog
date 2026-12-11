@@ -147,6 +147,7 @@ class FitmentEngine(models.AbstractModel):
         offset = max(0, int(offset))
         domain = [('company_id', '=', s['company_id']), ('active', '=', True),
                   ('profile_id.active', '=', True), ('verification_state', '=', 'verified'),
+                  ('applicability', '=', 'compatible'),
                   ('year_from', '<=', s['manufacturing_year']), ('year_to', '>=', s['manufacturing_year']),
                   ('vehicle_type_id', '=', s['vehicle_type_id']), '|',
                   ('vehicle_config_id', '=', s['vehicle_config_id']), ('scope_type', '=', 'universal')]
