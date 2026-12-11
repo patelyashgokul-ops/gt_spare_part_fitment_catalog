@@ -1,4 +1,5 @@
 import json
+import hashlib
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 from .catalog_base import normalize
@@ -29,7 +30,8 @@ class VehicleConfig(models.Model):
     @api.depends(*QUALIFIERS)
     def _canonical(self):
         for rec in self:
-            rec.canonical_key = json.dumps([normalize(rec[f]) for f in QUALIFIERS], ensure_ascii=True, separators=(',', ':'))
+            identity = json.dumps([normalize(rec[f]) for f in QUALIFIERS], ensure_ascii=True, separators=(',', ':'))
+            rec.canonical_key = hashlib.sha256(identity.encode('utf-8')).hexdigest()
 
     @api.constrains('model_id', 'company_id', 'active', 'year_from', 'year_to', *QUALIFIERS)
     def _integrity(self):

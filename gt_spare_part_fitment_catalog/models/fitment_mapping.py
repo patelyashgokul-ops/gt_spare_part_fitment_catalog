@@ -19,8 +19,8 @@ class FitmentMapping(models.Model):
     source_date = fields.Date()
     notes = fields.Text()
     _years = models.Constraint('CHECK(year_from >= 1886 AND year_to <= 2100 AND year_from <= year_to)', 'Invalid inclusive mapping years.')
-    _exact_unique = models.UniqueIndex("(profile_id, vehicle_config_id, year_from, year_to, applicability) WHERE scope_type = 'exact'")
-    _universal_unique = models.UniqueIndex("(profile_id, vehicle_type_id, year_from, year_to, applicability) WHERE scope_type = 'universal'")
+    _exact_unique = models.UniqueIndex("(profile_id, vehicle_config_id, year_from, year_to, applicability) WHERE scope_type = 'exact'", 'Duplicate exact mapping, including archived evidence.')
+    _universal_unique = models.UniqueIndex("(profile_id, vehicle_type_id, year_from, year_to, applicability) WHERE scope_type = 'universal'", 'Duplicate universal vehicle-type mapping, including archived evidence.')
     @api.model_create_multi
     def create(self, vals_list):
         if any(v.get('verification_state', 'draft') != 'draft' for v in vals_list):
