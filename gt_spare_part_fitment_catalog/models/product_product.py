@@ -18,6 +18,9 @@ class ProductProduct(models.Model):
         return {'type': 'ir.actions.act_window', 'name': _('Company Fitment Profiles'), 'res_model': 'gt.fitment.part.profile', 'view_mode': 'list,form', 'domain': [('product_id', '=', self.id), ('company_id', '=', self.env.company.id)], 'context': {'default_product_id': self.id, 'default_company_id': self.env.company.id}}
     def write(self, vals):
         if 'company_id' in vals and vals['company_id']:
+            self.check_access('write')
+            for template_id in sorted(self.product_tmpl_id.ids):
+                self.env.cr.execute('UPDATE product_template SET write_date=write_date WHERE id=%s', [template_id])
             # Never sudo for summaries. For invariant enforcement, SQL checks all
             # company profiles without revealing private record identifiers.
             self.env['gt.fitment.part.profile'].flush_model(['product_id', 'company_id'])

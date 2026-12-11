@@ -43,9 +43,12 @@ class CatalogBase(models.AbstractModel):
 
     @api.model_create_multi
     def create(self, vals_list):
+        self.check_access('create')
         vals_list = [dict(vals) for vals in vals_list]
         for vals in vals_list:
             self._validate_input(vals)
+            if vals.get('active', True) is False and not self.env.su and not self.env.user.has_group(PREFIX + 'group_manager'):
+                raise AccessError(_('Only a fitment manager can create archived catalog records.'))
         self._serialize([v.get('company_id') or self.env.company.id for v in vals_list])
         for vals in vals_list:
             for key in ('name', 'code'):

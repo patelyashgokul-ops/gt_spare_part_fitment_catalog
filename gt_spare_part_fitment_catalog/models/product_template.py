@@ -19,6 +19,9 @@ class ProductTemplate(models.Model):
         return {'type': 'ir.actions.act_window', 'name': _('Variant Fitment Profiles'), 'res_model': 'gt.fitment.part.profile', 'view_mode': 'list,form', 'domain': [('product_id.product_tmpl_id', '=', self.id), ('company_id', '=', self.env.company.id)], 'context': {'default_company_id': self.env.company.id}}
     def write(self, vals):
         if vals.get('company_id'):
+            self.check_access('write')
+            for template_id in sorted(self.ids):
+                self.env.cr.execute('UPDATE product_template SET write_date=write_date WHERE id=%s', [template_id])
             self.env['gt.fitment.part.profile'].flush_model(['product_id', 'company_id'])
             self.env.cr.execute('SELECT 1 FROM gt_fitment_part_profile f JOIN product_product p ON p.id=f.product_id WHERE p.product_tmpl_id = ANY(%s) AND f.company_id != %s LIMIT 1', [self.ids, vals['company_id']])
             if self.env.cr.fetchone():
