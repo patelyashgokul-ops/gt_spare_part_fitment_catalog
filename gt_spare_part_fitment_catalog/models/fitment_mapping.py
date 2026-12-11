@@ -2,7 +2,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError, AccessError
 class FitmentMapping(models.Model):
     _name = 'gt.fitment.mapping'
-    _inherit = ['gt.fitment.catalog.base', 'mail.activity.mixin']
+    _inherit = ['gt.fitment.catalog.base', 'mail.thread', 'mail.activity.mixin']
     _description = 'Fitment Applicability Evidence'
     _rec_name = 'profile_id'
     profile_id = fields.Many2one('gt.fitment.part.profile', required=True, check_company=True, index=True, ondelete='restrict', domain="[('company_id', '=', company_id), ('active', '=', True)]")

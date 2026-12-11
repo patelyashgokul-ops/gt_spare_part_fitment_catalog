@@ -15,3 +15,4 @@ from . import fitment_workflow
 from . import fitment_engine
 from . import fitment_finder
 from . import fitment_attachment
+from . import fitment_activity
