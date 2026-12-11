@@ -147,7 +147,7 @@ class ProductTemplate(models.Model):
     def _search_get_detail(self, website, order, options):
         detail = super()._search_get_detail(website, order, options)
         from odoo.http import request
-        if request and request.website == website:
+        if request and request.env.website == website:
             from ..controllers.website_fitment import current_selection
             selected = current_selection()
             compatible = request.httprequest.args.get('compatible', '1' if website.fitment_default_compatible_filter else '0') == '1'

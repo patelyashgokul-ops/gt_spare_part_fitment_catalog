@@ -18,6 +18,12 @@
             </xpath>
         </field>
     </record>
+    <record id="website_fitment_action" model="ir.actions.act_window">
+        <field name="name">Website Fitment Configuration</field>
+        <field name="res_model">website</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_website_fitment_configuration" name="Website Configuration" parent="menu_configuration" action="website_fitment_action" groups="website.group_website_designer" sequence="20"/>
     <record id="reference_public_visibility" model="ir.ui.view">
         <field name="name">fitment.reference.public.visibility</field>
         <field name="model">gt.fitment.reference</field>

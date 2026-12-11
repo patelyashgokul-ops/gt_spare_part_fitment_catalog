@@ -95,3 +95,14 @@ class ProductFitment extends Interaction {
     destroy() { this.sequence++; this.controller.abort(); }
 }
 registry.category('public.interactions').add('gt_fitment.product', ProductFitment);
+
+class GarageForm extends Interaction {
+    static selector = '.gt-garage-form';
+    dynamicContent = { '_root': { 't-on-submit': this.confirmArchive } };
+    confirmArchive(event) {
+        if (event.submitter?.value === 'archive' && !window.confirm(_t('Archive this saved vehicle? You can restore it later if its configuration remains available.'))) {
+            event.preventDefault();
+        }
+    }
+}
+registry.category('public.interactions').add('gt_fitment.garage', GarageForm);

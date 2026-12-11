@@ -14,23 +14,31 @@ from ..models.website_fitment import positive_int
 SESSION_KEY = 'gt_fitment_vehicles_v1'
 
 
+def private_json(data, status=200):
+    return request.make_json_response(data, status=status, headers=[('Cache-Control', 'private, no-store')])
+
+
+def private_render(template, values, status=200):
+    return request.render(template, values, status=status, headers=[('Cache-Control', 'private, no-store')])
+
+
 def service():
-    return request.website._fitment_service()
+    return request.env.website._fitment_service()
 
 
 def authorized_cart():
     order = request.cart
-    if order and (order.website_id != request.website or order.company_id != request.website.company_id or order.state != 'draft'):
+    if order and (order.website_id != request.env.website or order.company_id != request.env.website.company_id or order.state != 'draft'):
         raise AccessError(_('Cart unavailable.'))
     return order
 
 
 def session_selection():
-    payload = request.session.get(SESSION_KEY, {}).get(str(request.website.id))
+    payload = request.session.get(SESSION_KEY, {}).get(str(request.env.website.id))
     if not payload:
         return None
     try:
-        if payload.get('version') != 1 or payload.get('company_id') != request.website.company_id.id:
+        if payload.get('version') != 1 or payload.get('company_id') != request.env.website.company_id.id:
             raise ValidationError(_('Vehicle unavailable.'))
         return service()._selection(payload['vehicle_config_id'], payload['manufacturing_year'])
     except (KeyError, TypeError, AccessError, ValidationError):
@@ -41,10 +49,10 @@ def session_selection():
 def save_session(selection):
     payload = dict(request.session.get(SESSION_KEY, {}))
     if selection:
-        payload[str(request.website.id)] = dict(version=1, company_id=request.website.company_id.id,
+        payload[str(request.env.website.id)] = dict(version=1, company_id=request.env.website.company_id.id,
             vehicle_config_id=selection['vehicle_config_id'], manufacturing_year=selection['manufacturing_year'])
     else:
-        payload.pop(str(request.website.id), None)
+        payload.pop(str(request.env.website.id), None)
     request.session[SESSION_KEY] = payload
 
 
@@ -60,8 +68,8 @@ def current_selection():
     selected = session_selection()
     if selected:
         return selected
-    if not request.env.user._is_public() and request.website.fitment_enable_my_garage:
-        garage = request.env['gt.fitment.garage'].search([('user_id', '=', request.env.uid), ('website_id', '=', request.website.id), ('is_default', '=', True)], limit=1)
+    if not request.env.user._is_public() and request.env.website.fitment_enable_my_garage:
+        garage = request.env['gt.fitment.garage'].search([('user_id', '=', request.env.uid), ('website_id', '=', request.env.website.id), ('is_default', '=', True)], limit=1)
         if garage and garage.available:
             return service()._selection(garage.vehicle_config_id.id, garage.manufacturing_year)
     return None
@@ -99,7 +107,7 @@ class FitmentWebsite(Controller):
     @route('/fitment/options', type='http', auth='public', website=True, methods=['GET'], sitemap=False)
     def options(self, stage='types', **kw):
         try:
-            if not request.website.fitment_finder_enabled:
+            if not request.env.website.fitment_finder_enabled:
                 raise ValidationError(_('Vehicle finder unavailable. Contact the seller.'))
             result = service()._options(stage, **{k: kw.get(k) for k in ('type_id', 'make_id', 'model_id', 'year')})
             return request.make_json_response({'options': result})
@@ -109,23 +117,23 @@ class FitmentWebsite(Controller):
     @route('/fitment/vehicle', type='http', auth='public', website=True, methods=['GET'], sitemap=False)
     def vehicle(self, **kw):
         selection = current_selection()
-        return request.make_json_response({'summary': service()._summary(selection) if selection else '',
+        return private_json({'summary': service()._summary(selection) if selection else '',
                                           'revision': cart_revision(authorized_cart())})
 
     @route('/fitment/select', type='http', auth='public', website=True, methods=['POST'], csrf=True, sitemap=False)
     def select(self, config_id=None, year=None, revision=None, confirm=None, clear=None, **kw):
         try:
-            if not request.website.fitment_finder_enabled and not clear:
+            if not request.env.website.fitment_finder_enabled and not clear:
                 raise UserError(_('Contact the seller to select a vehicle.'))
             selected = None if clear == '1' else service()._selection(config_id, year)
             if not apply_selection(selected, revision, confirm == '1'):
                 order = authorized_cart()
-                results = service()._engine()._evaluate_batch(order.order_line.product_id, selected or {'company_id': request.website.company_id.id})
-                return request.render('gt_spare_part_fitment_catalog.vehicle_review', {
+                results = service()._engine()._evaluate_batch(order.order_line.product_id, selected or {'company_id': request.env.website.company_id.id})
+                return private_render('gt_spare_part_fitment_catalog.vehicle_review', {
                     'selection': selected, 'revision': cart_revision(order),
                     'summary': service()._summary(selected) if selected else _('No vehicle selected'),
                     'lines': [{'name': p.display_name, 'message': service()._message(r['state'])} for p, r in zip(order.order_line.product_id, results)]})
-            return request.redirect('/shop/cart' if authorized_cart() else '/shop')
+            return request.redirect('/my/garage' if kw.get('return_to') == 'garage' else '/shop/cart' if authorized_cart() else '/shop')
         except (AccessError, UserError, ValidationError):
             return request.render('gt_spare_part_fitment_catalog.fitment_error', {'message': _('The vehicle or cart changed. Reload and choose a valid vehicle, or contact the seller.')}, status=400)
 
@@ -136,29 +144,29 @@ class FitmentWebsite(Controller):
             selected = current_selection()
             decision = service()._decision(product, selected)
             state = 'missing' if not selected and decision['required'] else decision['state']
-            return request.make_json_response({'state': state, 'message': service()._message(state),
+            return private_json({'state': state, 'message': service()._message(state),
                 'summary': service()._summary(selected) if selected else ''})
         except (AccessError, UserError, ValidationError):
-            return request.make_json_response({'error': _('Compatibility unavailable. Contact the seller.')}, status=404)
+            return private_json({'error': _('Compatibility unavailable. Contact the seller.')}, status=404)
 
     @route('/my/garage', type='http', auth='user', website=True, methods=['GET'], sitemap=False)
     def garage(self, **kw):
-        if not request.website.fitment_enable_my_garage:
+        if not request.env.website.fitment_enable_my_garage:
             raise NotFound()
         records = request.env['gt.fitment.garage'].with_context(active_test=False).search([
-            ('user_id', '=', request.env.uid), ('website_id', '=', request.website.id), ('company_id', '=', request.website.company_id.id)])
-        return request.render('gt_spare_part_fitment_catalog.garage', {'garages': records, 'page_name': 'garage'})
+            ('user_id', '=', request.env.uid), ('website_id', '=', request.env.website.id), ('company_id', '=', request.env.website.company_id.id)])
+        return private_render('gt_spare_part_fitment_catalog.garage', {'garages': records, 'page_name': 'garage'})
 
     @route('/my/garage/save', type='http', auth='user', website=True, methods=['POST'], csrf=True, sitemap=False)
     def garage_save(self, garage_id=None, action='save', nickname='', config_id=None, year=None, revision=None, confirm=None, **kw):
         try:
-            if not request.website.fitment_enable_my_garage:
+            if not request.env.website.fitment_enable_my_garage:
                 raise AccessError(_('Garage unavailable.'))
             Garage = request.env['gt.fitment.garage'].with_context(active_test=False)
             rec = Garage
             if garage_id:
                 rec = Garage.search([('id', '=', positive_int(garage_id)), ('user_id', '=', request.env.uid),
-                    ('website_id', '=', request.website.id), ('company_id', '=', request.website.company_id.id)], limit=1)
+                    ('website_id', '=', request.env.website.id), ('company_id', '=', request.env.website.company_id.id)], limit=1)
                 if not rec:
                     raise AccessError(_('Garage vehicle unavailable.'))
             if action == 'save':
@@ -169,7 +177,7 @@ class FitmentWebsite(Controller):
                 if rec:
                     rec.write(vals)
                 else:
-                    Garage.create(dict(vals, website_id=request.website.id))
+                    Garage.create(dict(vals, website_id=request.env.website.id))
             elif not rec:
                 raise AccessError(_('Garage vehicle unavailable.'))
             elif action == 'archive':
@@ -193,12 +201,12 @@ class FitmentWebsite(Controller):
 class Shop(WebsiteSale):
     def _add_search_subdomains_hook(self, search):
         base = super()._add_search_subdomains_hook(search)
-        extra = service()._reference_domain(search) if request.website.fitment_show_reference_search else Domain.FALSE
+        extra = service()._reference_domain(search) if request.env.website.fitment_show_reference_search else Domain.FALSE
         return Domain.OR([base, extra]) if base else extra
 
     def _get_shop_domain(self, *args, **kwargs):
         domain = Domain(super()._get_shop_domain(*args, **kwargs))
-        if request.httprequest.args.get('compatible', '1' if request.website.fitment_default_compatible_filter else '0') == '1':
+        if request.httprequest.args.get('compatible', '1' if request.env.website.fitment_default_compatible_filter else '0') == '1':
             domain &= service()._compatible_domain(current_selection())
         return domain
 
@@ -217,7 +225,7 @@ class FitmentCart(Cart):
         if decision['conflict'] or decision['state'] == 'incompatible' or (decision['required'] and decision['state'] != 'compatible'):
             raise UserError(service()._message('missing' if not selected and decision['required'] else decision['state']))
         with request.env.cr.savepoint():
-            order = authorized_cart() or request.website._create_cart()
+            order = authorized_cart() or request.env.website._create_cart()
             if not order.order_line and selected:
                 order.write({f'fitment_{k}': selected[k] for k in ('vehicle_type_id', 'make_id', 'model_id', 'vehicle_config_id', 'manufacturing_year')})
             return super().add_to_cart(product_template_id, product_id, quantity, **kwargs)
@@ -228,7 +236,7 @@ class FitmentCart(Cart):
         # different vehicles or websites. Cancel/review through explicit cart actions.
         if id and access_token:
             abandoned = request.env['sale.order'].sudo().search([('id', '=', positive_int(id)),
-                ('website_id', '=', request.website.id), ('company_id', '=', request.website.company_id.id)], limit=1)
+                ('website_id', '=', request.env.website.id), ('company_id', '=', request.env.website.company_id.id)], limit=1)
             if not abandoned or not consteq(abandoned.access_token or '', access_token):
                 raise NotFound()
             current = authorized_cart()
@@ -243,7 +251,7 @@ class FitmentPayment(PaymentPortal):
     @route()
     def shop_payment_transaction(self, order_id, access_token, amount=None, **kwargs):
         order = self._document_check_access('sale.order', order_id, access_token)
-        if order.website_id != request.website or order.company_id != request.website.company_id:
+        if order.website_id != request.env.website or order.company_id != request.env.website.company_id:
             raise AccessError(_('Order unavailable.'))
         order._website_fitment_guard()
         return super().shop_payment_transaction(order_id, access_token, amount=amount, **kwargs)

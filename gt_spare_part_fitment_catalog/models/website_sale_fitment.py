@@ -1,4 +1,4 @@
-from odoo import fields, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 from .catalog_base import PREFIX
 
@@ -96,6 +96,16 @@ class SaleOrder(models.Model):
 
 class PaymentTransaction(models.Model):
     _inherit = 'payment.transaction'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        # Also covers the standard sale portal and express-payment entry points.
+        # A savepoint removes a rejected new transaction without altering provider results.
+        with self.env.cr.savepoint():
+            transactions = super().create(vals_list)
+            for order in transactions.sale_order_ids.filtered(lambda o: o.website_id and o.state in ('draft', 'sent')):
+                order._website_fitment_guard()
+            return transactions
 
     def _check_amount_and_confirm_order(self):
         confirmed = self.env['sale.order']

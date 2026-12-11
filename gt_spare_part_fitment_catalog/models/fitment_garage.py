@@ -83,7 +83,11 @@ class Garage(models.Model):
             if vals.get('active', True):
                 self._duplicate(website.id, vals.get('vehicle_config_id'), vals.get('manufacturing_year'))
             if vals.get('is_default'):
-                self.search([('user_id', '=', self.env.uid), ('website_id', '=', website.id), ('is_default', '=', True)]).write({'is_default': False})
+                if not vals.get('active', True):
+                    raise ValidationError(_('Restore this vehicle before making it default.'))
+                previous = self.search([('user_id', '=', self.env.uid), ('website_id', '=', website.id), ('is_default', '=', True)])
+                previous.write({'is_default': False})
+                previous.flush_recordset(['is_default'])
             clean.append(vals)
         return super().create(clean)
 
@@ -101,7 +105,9 @@ class Garage(models.Model):
             if vals.get('is_default'):
                 if not vals.get('active', rec.active):
                     raise ValidationError(_('Restore this vehicle before making it default.'))
-                self.search([('id', '!=', rec.id), ('user_id', '=', self.env.uid), ('website_id', '=', rec.website_id.id), ('is_default', '=', True)]).write({'is_default': False})
+                previous = self.search([('id', '!=', rec.id), ('user_id', '=', self.env.uid), ('website_id', '=', rec.website_id.id), ('is_default', '=', True)])
+                previous.write({'is_default': False})
+                previous.flush_recordset(['is_default'])
         if vals.get('active') is False:
             vals['is_default'] = False
         return super().write(vals)

@@ -9,6 +9,7 @@
                 <form action="/fitment/select" method="post" class="gt-selector">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                     <input type="hidden" name="revision" class="gt-revision"/>
+                    <input type="hidden" name="return_to" t-att-value="'garage' if request.httprequest.path == '/my/garage' else ''"/>
                     <div class="row g-3">
                         <div class="col-12 col-md-6 col-xl"><label class="form-label">Vehicle type<select name="type_id" class="form-select gt-option" data-stage="types"><option value="">Choose vehicle type</option></select></label></div>
                         <div class="col-12 col-md-6 col-xl"><label class="form-label">Make<select name="make_id" class="form-select gt-option" data-stage="makes" disabled="disabled"><option value="">Choose make</option></select></label></div>
@@ -27,7 +28,7 @@
         </section>
     </template>
     <template id="shop_selector" inherit_id="website_sale.products" name="Shop vehicle finder">
-        <xpath expr="//div[@id='wrap']" position="inside">
+        <xpath expr="//div[@id='o_wsale_container']" position="before">
             <div t-if="website.fitment_finder_enabled and website.fitment_show_shop_selector" class="container gt-shop-selector order-first">
                 <t t-call="gt_spare_part_fitment_catalog.selector"/>
                 <form method="get" class="mb-3">
@@ -35,6 +36,7 @@
                     <label class="form-label">Parts to show<select class="form-select" name="compatible"><option value="0">All parts</option><option value="1" t-att-selected="request.httprequest.args.get('compatible') == '1'">Verified compatible parts only</option></select></label>
                     <button class="btn btn-outline-primary ms-2" type="submit">Apply filter</button>
                     <p class="small text-muted">Select an exact vehicle first. Reference matches alone do not establish compatibility.</p>
+                    <p t-if="request.httprequest.args.get('compatible') == '1'" class="alert alert-info">Each result has at least one verified compatible variant. Check the exact variant on its product page.</p>
                 </form>
             </div>
         </xpath>
