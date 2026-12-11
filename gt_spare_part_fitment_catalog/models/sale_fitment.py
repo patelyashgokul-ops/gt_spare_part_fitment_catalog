@@ -109,7 +109,7 @@ class SaleOrder(models.Model):
             order.fitment_unknown_count = statuses.count('unknown')
             order.fitment_exception_count = len(order.fitment_exception_ids.filtered(lambda e: e.state == 'approved'))
             order.fitment_selection_state = 'Selected' if order.fitment_vehicle_config_id and order.fitment_manufacturing_year else 'Vehicle information required'
-            order.fitment_summary_state = 'Blocked: incompatible' if 'incompatible' in statuses else 'Unknown: review required' if 'unknown' in statuses else 'Checked'
+            order.fitment_summary_state = 'Blocked: catalog integrity conflict' if 'CONFLICTING_VERIFIED_DATA' in order.order_line.mapped('fitment_reason_code') else 'Blocked: incompatible' if 'incompatible' in statuses else 'Unknown: review required' if 'unknown' in statuses else 'Checked'
 
     @api.onchange('company_id', 'fitment_vehicle_type_id')
     def _onchange_fitment_type(self):
@@ -214,6 +214,12 @@ class SaleOrder(models.Model):
     def action_fitment_details(self):
         self.ensure_one()
         self.check_access('read')
+        return {'type': 'ir.actions.act_window', 'res_model': 'sale.order.line', 'view_mode': 'list',
+                'views': [(self.env.ref(PREFIX+'sale_fitment_line_list').id, 'list')], 'domain': [('order_id', '=', self.id)]}
+
+    def action_fitment_snapshots(self):
+        self.ensure_one()
+        self.check_access('read')
         return {'type': 'ir.actions.act_window', 'res_model': 'gt.fitment.sale.snapshot', 'view_mode': 'list,form', 'domain': [('order_id', '=', self.id)]}
 
     def action_fitment_exceptions(self):
@@ -259,10 +265,12 @@ class SaleOrder(models.Model):
                 snapshot = self.env['gt.fitment.sale.snapshot']._from_confirmation(line, decision, exception, event)
                 super(SaleOrderLine, line).write({'fitment_snapshot_id': snapshot.id, 'fitment_status': decision['state'],
                     'fitment_reason_code': decision['reason_code'], 'fitment_message': decision['message'],
+                    'fitment_profile_id': decision['profile_id'], 'fitment_required': decision['fitment_required'],
                     'fitment_checked_at': fields.Datetime.now(), 'fitment_exception_id': exception.id or False})
                 if exception:
                     exception._save({'state': 'consumed', 'consumed_at': fields.Datetime.now()})
                     exception.activity_ids.unlink()
+            super(SaleOrder, self).write({'fitment_checked_at': fields.Datetime.now()})
             return answer
 
 
