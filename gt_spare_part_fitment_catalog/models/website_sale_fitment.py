@@ -1,0 +1,120 @@
+from odoo import fields, models, _
+from odoo.exceptions import UserError, ValidationError
+from .catalog_base import PREFIX
+
+
+class SaleOrder(models.Model):
+    _inherit = 'sale.order'
+
+    def _website_fitment_service(self):
+        self.ensure_one()
+        return self.website_id._fitment_service()
+
+    def _website_fitment_validate_product(self, product):
+        self.ensure_one()
+        service = self._website_fitment_service()
+        selection = None
+        if self.fitment_vehicle_config_id:
+            selection = service._selection(self.fitment_vehicle_config_id.id, self.fitment_manufacturing_year)
+        decision = service._decision(product, selection)
+        if decision['conflict'] or decision['state'] == 'incompatible' or (decision['required'] and decision['state'] != 'compatible'):
+            raise UserError(service._message('missing' if not selection and decision['required'] else decision['state']))
+
+    def _website_fitment_guard(self):
+        """Fresh Phase 3 decisions and approval fingerprints, never stored badges."""
+        self.ensure_one()
+        if not self.website_id:
+            return True
+        self._fitment_lock()
+        if self.company_id != self.website_id.company_id:
+            raise UserError(_('This cart is unavailable on this website.'))
+        decisions = self.sudo()._fitment_decisions()
+        for line in self.order_line:
+            result = decisions.get(line.id)
+            if not result:
+                continue
+            blocked = result['state'] == 'incompatible' or result['blocking_integrity_issue'] or result['reason_code'] in ('INACTIVE_PROFILE', 'INACTIVE_PRODUCT')
+            if result['fitment_required'] and result['state'] != 'compatible':
+                approved = self.env['gt.fitment.exception'].sudo().search([('order_line_id', '=', line.id), ('state', '=', 'approved')])
+                blocked |= len(approved) != 1 or not approved._valid_for(line.sudo(), result)
+            if self.fitment_vehicle_config_id and result['state'] == 'unknown' and result['reason_code'] not in ('NO_VERIFIED_MAPPING', 'NO_FITMENT_PROFILE'):
+                blocked = True
+            if blocked:
+                raise UserError(_('Vehicle compatibility needs attention. Review your cart, select a valid vehicle or contact the seller.'))
+        return True
+
+    def _cart_add(self, product_id, quantity=1.0, *, uom_id=None, **kwargs):
+        if self.website_id:
+            self._fitment_lock()
+            self._website_fitment_validate_product(self.env['product.product'].browse(product_id))
+        return super()._cart_add(product_id, quantity, uom_id=uom_id, **kwargs)
+
+    def _cart_update_line_quantity(self, line_id, quantity, **kwargs):
+        if self.website_id:
+            self._fitment_lock()
+            line = self.order_line.filtered(lambda l: l.id == line_id)
+            if not line:
+                raise UserError(_('Cart line unavailable.'))
+            if quantity > line.product_uom_qty:
+                self._website_fitment_validate_product(line.product_id)
+        return super()._cart_update_line_quantity(line_id, quantity, **kwargs)
+
+    def _create_new_cart_line(self, product_id, quantity, uom_id, **kwargs):
+        # Verify the actual variant after standard dynamic variant generation.
+        with self.env.cr.savepoint():
+            line = super()._create_new_cart_line(product_id, quantity, uom_id, **kwargs)
+            if self.website_id and line:
+                self._website_fitment_validate_product(line.product_id)
+            return line
+
+    def _is_cart_ready_for_checkout(self):
+        ready = super()._is_cart_ready_for_checkout()
+        try:
+            self._website_fitment_guard()
+        except (UserError, ValidationError):
+            self._add_blocking_alert(_('Vehicle compatibility needs attention. Review your cart or contact the seller.'))
+            return False
+        return ready
+
+    def _is_cart_ready_for_payment(self):
+        ready = super()._is_cart_ready_for_payment()
+        try:
+            self._website_fitment_guard()
+        except (UserError, ValidationError):
+            self._add_blocking_alert(_('Vehicle compatibility needs attention. Review your cart or contact the seller.'))
+            return False
+        return ready
+
+    def _website_fitment_summary(self):
+        self.ensure_one()
+        service = self._website_fitment_service()
+        return [{'name': line.product_id.display_name, 'message': service._message(result['state'])}
+                for line in self.order_line if (result := self.sudo()._fitment_decisions().get(line.id))]
+
+
+class PaymentTransaction(models.Model):
+    _inherit = 'payment.transaction'
+
+    def _check_amount_and_confirm_order(self):
+        confirmed = self.env['sale.order']
+        for transaction in self:
+            blocked = False
+            for order in transaction.sale_order_ids.filtered(lambda o: o.website_id and o.state in ('draft', 'sent')):
+                try:
+                    with self.env.cr.savepoint():
+                        order._website_fitment_guard()
+                except (UserError, ValidationError):
+                    blocked = True
+                    # Keep provider state truthful; an activity is an operational hold,
+                    # and the existing confirmation guard prevents stock procurement.
+                    summary = _('Paid order requires fitment review')
+                    managers = self.env['res.users'].sudo().search([
+                        ('active', '=', True), ('company_ids', 'in', order.company_id.id),
+                        ('group_ids', 'in', self.env.ref(PREFIX+'group_manager').id)])
+                    for manager in managers:
+                        if not order.activity_ids.filtered(lambda a: a.summary == summary and a.user_id == manager):
+                            order.sudo().activity_schedule('mail.mail_activity_data_todo', user_id=manager.id, summary=summary,
+                                note=_('Payment was received or authorized. The order remains unconfirmed because fitment requires review. Preserve the payment result and resolve the order before fulfillment.'))
+            if not blocked:
+                confirmed |= super(PaymentTransaction, transaction)._check_amount_and_confirm_order()
+        return confirmed

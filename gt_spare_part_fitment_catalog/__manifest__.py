@@ -7,7 +7,7 @@
  'currency': 'USD',
  'support': 'patelyash.gokul@gmail.com',
  'live_test_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Spare-Part%20Fitment%20Catalog',
- 'depends': ['product', 'mail', 'sale'],
+ 'depends': ['product', 'mail', 'sale', 'website_sale', 'portal'],
  'data': ['security/fitment_security.xml',
           'security/ir.access.csv',
           'views/vehicle_type_views.xml',
@@ -21,7 +21,13 @@
           'views/res_config_settings_views.xml',
           'views/fitment_menus.xml',
           'views/phase2_views.xml',
-          'views/phase3_views.xml'],
+          'views/phase3_views.xml',
+          'security/garage_security.xml',
+          'views/website_fitment_views.xml',
+          'views/website_fitment_templates.xml'],
+ 'assets': {'web.assets_frontend': [
+     'gt_spare_part_fitment_catalog/static/src/js/fitment.js',
+     'gt_spare_part_fitment_catalog/static/src/scss/fitment.scss']},
  'installable': True,
  'application': True,
  'auto_install': False}
