@@ -18,6 +18,7 @@ class PartProfile(models.Model):
         vals_list = [self._add_missing_default_values(dict(vals)) for vals in vals_list]
         products = self.env['product.product'].browse([v.get('product_id') for v in vals_list if v.get('product_id')])
         products.check_access('read')
+        self._serialize([v.get('company_id') or self.env.company.id for v in vals_list])
         for template_id in sorted(products.product_tmpl_id.ids):
             self.env.cr.execute('UPDATE product_template SET write_date=write_date WHERE id=%s', [template_id])
         products.invalidate_recordset(['company_id'])

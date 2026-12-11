@@ -127,7 +127,9 @@ class SaleOrder(models.Model):
             defaults = self._add_missing_default_values(dict(values))
             if defaults.get('state') == 'sale' or any(k.startswith('fitment_') and k not in VEHICLE_FIELDS for k in defaults):
                 raise AccessError(_('Create a quotation and use standard confirmation. Fitment results cannot be supplied.'))
-        return super().create(vals_list)
+        orders = super().create(vals_list)
+        orders.action_check_fitment()
+        return orders
 
     def write(self, vals):
         if 'fitment_checked_at' in vals or {'fitment_snapshot_ids', 'fitment_exception_ids'} & vals.keys():
@@ -136,6 +138,15 @@ class SaleOrder(models.Model):
             capability = _CONFIRMING.get()
             if capability is None or capability[0] is not self.env.cr or not set(self.ids) <= capability[1] or ORDER_INPUTS & vals.keys() or 'order_line' in vals:
                 raise AccessError(_('Use Confirm to perform current fitment validation. Direct confirmed-state assignment is forbidden.'))
+        vals = dict(vals)
+        if 'company_id' in vals or 'fitment_vehicle_type_id' in vals:
+            for name in ('fitment_make_id', 'fitment_model_id', 'fitment_vehicle_config_id'):
+                vals.setdefault(name, False)
+        elif 'fitment_make_id' in vals:
+            vals.setdefault('fitment_model_id', False)
+            vals.setdefault('fitment_vehicle_config_id', False)
+        elif {'fitment_model_id', 'fitment_manufacturing_year'} & vals.keys():
+            vals.setdefault('fitment_vehicle_config_id', False)
         relevant = ORDER_INPUTS & vals.keys() or 'state' in vals
         if relevant:
             self._fitment_lock()
@@ -146,6 +157,8 @@ class SaleOrder(models.Model):
         result = super().write(vals)
         if ORDER_INPUTS & vals.keys() or vals.get('state') == 'cancel':
             self._invalidate_fitment_exceptions('Order vehicle, customer, company or state changed.')
+        if ORDER_INPUTS & vals.keys():
+            self.action_check_fitment()
         return result
 
     def _fitment_managed(self):
@@ -210,6 +223,8 @@ class SaleOrder(models.Model):
                     exception = self.env['gt.fitment.exception']
                     if result['state'] == 'incompatible' or result['blocking_integrity_issue']:
                         raise UserError(_('%s: %s. Correct the catalog or vehicle; no exception is permitted.', line.product_id.display_name, result['message']))
+                    if result['reason_code'] in ('INACTIVE_PROFILE', 'INACTIVE_PRODUCT'):
+                        raise UserError(_('%s: %s', line.product_id.display_name, result['message']))
                     enforce = policy['enabled'] and result['fitment_required']
                     if enforce and result['state'] == 'unknown':
                         if result['reason_code'] not in ELIGIBLE or policy['unknown'] != 'exception':
@@ -260,7 +275,9 @@ class SaleOrderLine(models.Model):
             managed_product = product and self.env['gt.fitment.part.profile'].with_context(active_test=False).search_count([('product_id', '=', product.id), ('company_id', '=', order.company_id.id)])
             if order.state == 'sale' and (order._fitment_managed() or managed_product) and product and not effective.get('display_type'):
                 raise UserError(_('Add fitment products through a new quotation and fresh confirmation.'))
-        return super().create(vals_list)
+        lines = super().create(vals_list)
+        lines.order_id.action_check_fitment()
+        return lines
 
     def write(self, vals):
         if any(k.startswith('fitment_') and k != 'fitment_request_reason' for k in vals):
@@ -268,11 +285,16 @@ class SaleOrderLine(models.Model):
         if LINE_INPUTS & vals.keys():
             orders = self.order_id | self.env['sale.order'].browse(vals.get('order_id'))
             orders._fitment_lock()
-            if any(o.state == 'sale' and o._fitment_managed() for o in orders):
+            new_product = self.env['product.product'].browse(vals.get('product_id'))
+            new_managed = new_product and self.env['gt.fitment.part.profile'].with_context(active_test=False).search_count([('product_id', '=', new_product.id), ('company_id', 'in', orders.company_id.ids)])
+            if any(o.state == 'sale' and (o._fitment_managed() or new_managed) for o in orders):
                 raise UserError(_('Fitment-relevant line amendments require cancellation/correction and fresh confirmation.'))
             orders._invalidate_fitment_exceptions('Product, quantity, UoM or order line changed.', self)
             vals = dict(vals, fitment_status=False, fitment_reason_code=False, fitment_message=False, fitment_checked_at=False)
-        return super().write(vals)
+        result = super().write(vals)
+        if LINE_INPUTS & vals.keys():
+            self.order_id.action_check_fitment()
+        return result
 
     def unlink(self):
         orders = self.order_id
