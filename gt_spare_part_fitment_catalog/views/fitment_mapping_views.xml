@@ -26,30 +26,30 @@
     <field name="model">gt.fitment.mapping</field>
     <field name="arch" type="xml">
       <form>
-        <sheet>
+        <header><button name="action_submit" string="Submit for Review" type="object" invisible="verification_state != 'draft'" groups="gt_spare_part_fitment_catalog.group_editor"/><button name="action_verify" string="Verify Fitment" type="object" invisible="verification_state != 'draft'" groups="gt_spare_part_fitment_catalog.group_manager"/><button name="action_reject" string="Reject Fitment" type="object" invisible="verification_state != 'draft'" groups="gt_spare_part_fitment_catalog.group_manager"/><button name="action_draft" string="Return to Draft" type="object" invisible="verification_state != 'rejected'" groups="gt_spare_part_fitment_catalog.group_editor"/><button name="action_revision" string="Create Revision" type="object" invisible="verification_state != 'verified' or not active" groups="gt_spare_part_fitment_catalog.group_editor"/><button name="action_retire" string="Retire Fitment" type="object" invisible="not active" groups="gt_spare_part_fitment_catalog.group_manager"/><button name="action_restore" string="Restore Fitment" type="object" invisible="active" groups="gt_spare_part_fitment_catalog.group_manager"/><button name="action_history" string="Verification History" type="object" invisible="False" groups="gt_spare_part_fitment_catalog.group_editor"/><field name="verification_state" widget="statusbar"/></header><sheet>
           <widget name="web_ribbon" title="Archived" invisible="active"/>
           <group>
             <group>
-              <field name="profile_id"/>
+              <field name="profile_id" readonly="verification_state != 'draft'"/>
               <field name="product_id"/>
-              <field name="scope_type"/>
-              <field name="vehicle_config_id"/>
-              <field name="vehicle_type_id"/>
-              <field name="year_from"/>
-              <field name="year_to"/>
-              <field name="applicability"/>
+              <field name="scope_type" readonly="verification_state != 'draft'"/>
+              <field name="vehicle_config_id" readonly="verification_state != 'draft'"/>
+              <field name="vehicle_type_id" readonly="verification_state != 'draft'"/>
+              <field name="year_from" readonly="verification_state != 'draft'"/>
+              <field name="year_to" readonly="verification_state != 'draft'"/>
+              <field name="applicability" readonly="verification_state != 'draft'"/>
               <field name="verification_state"/>
-              <field name="source_type"/>
-              <field name="source_reference"/>
-              <field name="source_date"/>
-              <field name="notes"/>
+              <field name="source_type" readonly="verification_state != 'draft'"/>
+              <field name="source_reference" groups="gt_spare_part_fitment_catalog.group_editor" readonly="verification_state != 'draft'"/>
+              <field name="source_date" readonly="verification_state != 'draft'"/>
+              <field name="notes" groups="gt_spare_part_fitment_catalog.group_editor" readonly="verification_state != 'draft'"/>
             </group>
             <group>
               <field name="company_id"/>
-              <field name="active"/>
+              <field name="active" readonly="True"/>
             </group>
           </group>
-        </sheet>
+        <group string="Evidence and revision review" groups="gt_spare_part_fitment_catalog.group_editor"><field name="verification_notes" readonly="verification_state != 'draft'"/><field name="evidence_attachment_ids" readonly="verification_state != 'draft'" widget="many2many_binary"/><field name="rejection_reason" readonly="verification_state != 'draft'"/><field name="revision_reason" readonly="verification_state != 'draft'"/><field name="retirement_reason"/><field name="verified_by_id"/><field name="verified_at"/><field name="rejected_by_id"/><field name="rejected_at"/><field name="revision_number"/><field name="revision_of_id"/><field name="superseded_by_id"/><field name="activity_ids" widget="mail_activity"/></group></sheet>
       </form>
     </field>
   </record>
@@ -68,7 +68,7 @@
         <field name="applicability"/>
         <field name="verification_state"/>
         <field name="source_type"/>
-        <field name="source_reference"/>
+        <field name="source_reference" groups="gt_spare_part_fitment_catalog.group_editor"/>
         <field name="company_id"/>
         <filter name="active_only" string="Active" domain="[('active', '=', True)]"/>
         <filter name="archived" string="Archived" domain="[('active', '=', False)]" context="{'active_test': False}"/>

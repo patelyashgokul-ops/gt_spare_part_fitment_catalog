@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="finder_form" model="ir.ui.view">
+    <field name="name">gt.fitment.finder.wizard.form</field>
+    <field name="model">gt.fitment.finder.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Parts Finder">
+        <header><button name="action_search" type="object" string="Search" class="oe_highlight"/><button name="action_reset" type="object" string="Reset"/></header>
+        <sheet>
+          <group>
+            <group string="Vehicle selection">
+              <field name="company_id"/><field name="vehicle_type_id"/><field name="make_id"/><field name="model_id"/><field name="manufacturing_year"/><field name="vehicle_config_id"/>
+              <field name="engine_code"/><field name="generation"/><field name="fuel_type"/><field name="transmission"/><field name="market_code"/>
+            </group>
+            <group string="Discovery">
+              <field name="search_term"/><field name="partial_search"/><field name="product_category_id"/><field name="result_filter"/><field name="limit"/><field name="offset"/>
+              <field name="search_performed"/><field name="result_count"/><field name="message"/>
+              <div>Reference matches do not establish compatibility. Select an exact vehicle configuration and manufacturing year for verified results. An empty result means no matching evidence was found on this page.</div>
+            </group>
+          </group>
+          <field name="result_line_ids">
+            <list create="false" edit="false" delete="false" decoration-success="compatibility_state == 'compatible'" decoration-danger="compatibility_state == 'incompatible'" decoration-warning="compatibility_state == 'unknown'">
+              <field name="product_id"/><field name="default_code"/><field name="compatibility_state" widget="badge"/><field name="reason_code"/><field name="compatibility_message"/><field name="verified_mapping_count"/>
+              <button name="action_product" type="object" string="Product"/><button name="action_fitments" type="object" string="Fitments"/><button name="action_references" type="object" string="References"/>
+            </list>
+          </field>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="action_finder" model="ir.actions.act_window"><field name="name">Parts Finder</field><field name="res_model">gt.fitment.finder.wizard</field><field name="view_mode">form</field></record>
+  <menuitem id="menu_finder" name="Parts Finder" parent="menu_root" action="action_finder" sequence="1"/>
+  <record id="history_list" model="ir.ui.view"><field name="name">gt.fitment.history.list</field><field name="model">gt.fitment.history</field><field name="arch" type="xml"><list create="false" edit="false" delete="false"><field name="mapping_id"/><field name="product_id"/><field name="event_type"/><field name="revision_number"/><field name="performed_by_id"/><field name="performed_at"/><field name="company_id"/></list></field></record>
+  <record id="history_form" model="ir.ui.view"><field name="name">gt.fitment.history.form</field><field name="model">gt.fitment.history</field><field name="arch" type="xml"><form create="false" edit="false" delete="false"><sheet><group><field name="mapping_id"/><field name="event_type"/><field name="revision_number"/><field name="performed_by_id"/><field name="performed_at"/><field name="reason"/><field name="previous_snapshot"/><field name="new_snapshot"/></group></sheet></form></field></record>
+  <record id="action_history" model="ir.actions.act_window"><field name="name">Fitment History</field><field name="res_model">gt.fitment.history</field><field name="view_mode">list,form</field></record>
+  <record id="action_pending" model="ir.actions.act_window"><field name="name">Pending Reviews</field><field name="res_model">gt.fitment.mapping</field><field name="view_mode">list,form</field><field name="domain">[('verification_state', '=', 'draft')]</field></record>
+  <record id="action_verified" model="ir.actions.act_window"><field name="name">Verified Fitments</field><field name="res_model">gt.fitment.mapping</field><field name="view_mode">list,form</field><field name="domain">[('verification_state', '=', 'verified')]</field></record>
+  <record id="action_rejected" model="ir.actions.act_window"><field name="name">Rejected Fitments</field><field name="res_model">gt.fitment.mapping</field><field name="view_mode">list,form</field><field name="domain">[('verification_state', '=', 'rejected')]</field></record>
+  <record id="action_revisions" model="ir.actions.act_window"><field name="name">Revision Requests</field><field name="res_model">gt.fitment.mapping</field><field name="view_mode">list,form</field><field name="domain">[('revision_of_id', '!=', False), ('verification_state', '=', 'draft')]</field></record>
+  <menuitem id="menu_verification" name="Verification" parent="menu_root" sequence="25" groups="group_editor"/>
+  <menuitem id="menu_pending" name="Pending Reviews" parent="menu_verification" action="action_pending"/>
+  <menuitem id="menu_verified" name="Verified Fitments" parent="menu_verification" action="action_verified"/>
+  <menuitem id="menu_rejected" name="Rejected Fitments" parent="menu_verification" action="action_rejected"/>
+  <menuitem id="menu_revisions" name="Revision Requests" parent="menu_verification" action="action_revisions"/>
+  <menuitem id="menu_history" name="Fitment History" parent="menu_verification" action="action_history"/>
+</odoo>

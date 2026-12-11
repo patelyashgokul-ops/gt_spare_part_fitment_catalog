@@ -18,6 +18,12 @@ company_fitment_mapping,Fitment Mappings company isolation,gt.fitment.mapping,,c
 user_fitment_mapping,Fitment Mappings read,gt.fitment.mapping,group_user,r,"[('verification_state', '=', 'verified')]"
 editor_fitment_mapping,Fitment Mappings maintain,gt.fitment.mapping,group_editor,cru,
 company_part_reference,Part References company isolation,gt.fitment.reference,,crud,"[('company_id', 'in', company_ids)]"
-user_part_reference,Part References read,gt.fitment.reference,group_user,r,"[('id', '=', 0)]"
+user_part_reference,Part References read,gt.fitment.reference,group_user,r,
 editor_part_reference,Part References maintain,gt.fitment.reference,group_editor,cru,
 manager_settings,Company fitment policy settings,gt.fitment.settings,group_manager,cru,
+company_history,History company isolation,gt.fitment.history,,crud,"[('company_id', 'in', company_ids)]"
+editor_history,Authorized immutable history,gt.fitment.history,group_editor,r,
+user_finder,Private internal finder,gt.fitment.finder.wizard,group_user,crud,
+owner_finder,Finder ownership,gt.fitment.finder.wizard,,crud,"[('create_uid', '=', user.id), ('company_id', 'in', company_ids)]"
+user_result,Private finder result,gt.fitment.finder.result,group_user,crd,
+owner_result,Result ownership,gt.fitment.finder.result,,crud,"[('create_uid', '=', user.id), ('wizard_id.create_uid', '=', user.id), ('company_id', 'in', company_ids)]"
