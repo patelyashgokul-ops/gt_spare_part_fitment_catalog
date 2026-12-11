@@ -3,10 +3,12 @@ from odoo.exceptions import ValidationError
 from .catalog_base import PREFIX
 class ProductProduct(models.Model):
     _inherit = 'product.product'
+    fitment_profile_ids = fields.One2many('gt.fitment.part.profile', 'product_id', groups=PREFIX+'group_user')
     fitment_profile_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
     fitment_mapping_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
     fitment_reference_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
     @api.depends_context('uid', 'company')
+    @api.depends('fitment_profile_ids.active', 'fitment_profile_ids.mapping_ids.active', 'fitment_profile_ids.mapping_ids.verification_state', 'fitment_profile_ids.reference_ids.active')
     def _compute_fitment_counts(self):
         for model, field in [('gt.fitment.part.profile', 'fitment_profile_count'), ('gt.fitment.mapping', 'fitment_mapping_count'), ('gt.fitment.reference', 'fitment_reference_count')]:
             counts = dict(self.env[model]._read_group([('product_id', 'in', self.ids), ('company_id', '=', self.env.company.id)], ['product_id'], ['__count']))

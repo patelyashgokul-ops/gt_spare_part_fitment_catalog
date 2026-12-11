@@ -47,14 +47,13 @@ class CatalogBase(models.AbstractModel):
         vals_list = [dict(vals) for vals in vals_list]
         for vals in vals_list:
             self._validate_input(vals)
-            if vals.get('active', True) is False and not self.env.su and not self.env.user.has_group(PREFIX + 'group_manager'):
+            if not vals.get('active', True) and not self.env.su and not self.env.user.has_group(PREFIX + 'group_manager'):
                 raise AccessError(_('Only a fitment manager can create archived catalog records.'))
         self._serialize([v.get('company_id') or self.env.company.id for v in vals_list])
         for vals in vals_list:
             for key in ('name', 'code'):
                 if key in self._fields and key in vals:
                     vals[key] = (vals[key] or '').strip()
-            vals.pop('normalized_code', None)
         return super().create(vals_list)
 
     def write(self, vals):
@@ -63,13 +62,12 @@ class CatalogBase(models.AbstractModel):
         self._serialize(self.company_id.ids + ([vals['company_id']] if vals.get('company_id') else []))
         if 'company_id' in vals and any(r.company_id.id != vals['company_id'] for r in self):
             raise ValidationError(_('Catalog company cannot be changed; create a new record.'))
-        if 'active' in vals and not self.env.su and not self.env.user.has_group(PREFIX + 'group_manager'):
+        if 'active' in vals and any(rec.active != bool(vals['active']) for rec in self) and not self.env.su and not self.env.user.has_group(PREFIX + 'group_manager'):
             raise AccessError(_('Only a fitment manager can archive or restore catalog records.'))
         vals = dict(vals)
         for key in ('name', 'code'):
             if key in vals:
                 vals[key] = (vals[key] or '').strip()
-        vals.pop('normalized_code', None)
         result = super().write(vals)
         if 'active' in vals and not vals['active']:
             for model, field in self._child_links():
