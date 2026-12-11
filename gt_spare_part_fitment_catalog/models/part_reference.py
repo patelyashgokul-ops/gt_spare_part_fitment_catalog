@@ -10,12 +10,13 @@ class PartReference(models.Model):
     product_id = fields.Many2one(related='profile_id.product_id')
     reference_type = fields.Selection([('oem', 'OEM'), ('mpn', 'MPN'), ('aftermarket', 'Aftermarket'), ('cross', 'Cross-reference')], required=True, default='oem')
     reference_number = fields.Char(required=True)
-    normalized_reference = fields.Char(compute='_normalize', store=True, index=True)
+    normalized_reference = fields.Char(compute='_normalize', store=True, index='trigram')
     manufacturer_name = fields.Char()
     normalized_manufacturer = fields.Char(compute='_normalize', store=True)
     source_reference = fields.Char()
     notes = fields.Text(help='A reference match never proves vehicle compatibility.')
     _identity_unique = models.Constraint('UNIQUE(profile_id, reference_type, normalized_reference, normalized_manufacturer)', 'Duplicate reference identity in this profile.')
+    _exact_lookup = models.Index('(company_id, normalized_reference) WHERE active')
     @api.depends('reference_number', 'manufacturer_name')
     def _normalize(self):
         for rec in self:

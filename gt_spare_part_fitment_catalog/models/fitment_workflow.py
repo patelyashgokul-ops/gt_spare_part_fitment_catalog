@@ -121,6 +121,9 @@ class FitmentWorkflow(models.Model):
             rec._workflow_write({'verification_state': 'rejected', 'rejected_by_id': self.env.uid, 'rejected_at': fields.Datetime.now()})
             rec._history('rejected', before, rec.rejection_reason)
             rec.activity_unlink(['mail.mail_activity_data_todo'])
+            creator = rec.create_uid
+            if creator.active and creator.has_group(PREFIX+'group_editor') and rec.company_id in creator.company_ids:
+                rec.activity_schedule('mail.mail_activity_data_todo', user_id=creator.id, summary='Correct rejected fitment evidence')
         return True
 
     def action_draft(self):
@@ -194,6 +197,8 @@ class FitmentWorkflow(models.Model):
             if not managers:
                 raise ValidationError(_('No authorized fitment manager is available.'))
             user = managers[0]
+            corrections = rec.activity_ids.filtered(lambda a:a.summary == 'Correct rejected fitment evidence')
+            corrections.unlink()
             if not rec.activity_ids.filtered(lambda a: a.activity_type_id == self.env.ref('mail.mail_activity_data_todo') and a.user_id == user):
                 rec.activity_schedule('mail.mail_activity_data_todo', user_id=user.id, summary='Review proposed fitment revision' if rec.revision_of_id else 'Review fitment evidence')
         return True
@@ -201,6 +206,19 @@ class FitmentWorkflow(models.Model):
     def activity_schedule(self, act_type_xmlid='', date_deadline=None, summary='', note='', activity_user_id_fname='', **act_values):
         self.check_access('write')
         user = self.env['res.users'].browse(act_values.get('user_id') or self.env.uid)
-        if not user.active or not user.has_group(PREFIX+'group_manager') or any(rec.company_id not in user.company_ids for rec in self):
+        correction = all(rec.verification_state == 'rejected' for rec in self) and user.has_group(PREFIX+'group_editor')
+        if not user.active or not (user.has_group(PREFIX+'group_manager') or correction) or any(rec.company_id not in user.company_ids for rec in self):
             raise AccessError(_('Fitment review activities require a manager authorized for the record company.'))
         return super(FitmentWorkflow, self.with_context(mail_activity_quick_update=True)).activity_schedule(act_type_xmlid, date_deadline, summary, note, activity_user_id_fname, **act_values)
+
+    def action_investigate(self):
+        self._manager()
+        for rec in self:
+            try:
+                rec._check_conflicts()
+            except ValidationError:
+                if not rec.activity_ids.filtered(lambda a:a.summary == 'Investigate conflicting fitment evidence' and a.user_id.id == self.env.uid):
+                    rec.activity_schedule('mail.mail_activity_data_todo', user_id=self.env.uid, summary='Investigate conflicting fitment evidence')
+            else:
+                raise ValidationError(_('No verified overlap requiring investigation was found.'))
+        return True

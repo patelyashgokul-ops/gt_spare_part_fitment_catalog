@@ -3,8 +3,10 @@ from odoo.exceptions import ValidationError
 from .catalog_base import PREFIX, normalize
 class ProductProduct(models.Model):
     _inherit = 'product.product'
-    fitment_search_sku = fields.Char(compute='_compute_fitment_search_keys', store=True, index=True)
-    fitment_search_barcode = fields.Char(compute='_compute_fitment_search_keys', store=True, index=True)
+    fitment_search_sku = fields.Char(compute='_compute_fitment_search_keys', store=True, index='trigram')
+    fitment_search_barcode = fields.Char(compute='_compute_fitment_search_keys', store=True, index='trigram')
+    _fitment_sku_exact = models.Index('(fitment_search_sku) WHERE active')
+    _fitment_barcode_exact = models.Index('(fitment_search_barcode) WHERE active')
 
     @api.depends('default_code', 'barcode')
     def _compute_fitment_search_keys(self):
