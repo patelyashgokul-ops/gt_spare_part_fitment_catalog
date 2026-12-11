@@ -2,7 +2,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError, AccessError
 class FitmentMapping(models.Model):
     _name = 'gt.fitment.mapping'
-    _inherit = 'gt.fitment.catalog.base'
+    _inherit = ['gt.fitment.catalog.base', 'mail.activity.mixin']
     _description = 'Draft Fitment Evidence'
     _rec_name = 'profile_id'
     profile_id = fields.Many2one('gt.fitment.part.profile', required=True, check_company=True, index=True, ondelete='restrict', domain="[('company_id', '=', company_id), ('active', '=', True)]")
@@ -19,17 +19,23 @@ class FitmentMapping(models.Model):
     source_date = fields.Date()
     notes = fields.Text()
     _years = models.Constraint('CHECK(year_from >= 1886 AND year_to <= 2100 AND year_from <= year_to)', 'Invalid inclusive mapping years.')
-    _exact_unique = models.UniqueIndex("(profile_id, vehicle_config_id, year_from, year_to, applicability) WHERE scope_type = 'exact'", 'Duplicate exact mapping, including archived evidence.')
-    _universal_unique = models.UniqueIndex("(profile_id, vehicle_type_id, year_from, year_to, applicability) WHERE scope_type = 'universal'", 'Duplicate universal vehicle-type mapping, including archived evidence.')
+    _exact_unique = models.UniqueIndex("(profile_id, vehicle_config_id, year_from, year_to, applicability) WHERE scope_type = 'exact' AND revision_of_id IS NULL", 'Duplicate exact mapping, including archived evidence.')
+    _universal_unique = models.UniqueIndex("(profile_id, vehicle_type_id, year_from, year_to, applicability) WHERE scope_type = 'universal' AND revision_of_id IS NULL", 'Duplicate universal mapping, including archived evidence.')
     @api.model_create_multi
     def create(self, vals_list):
         vals_list = [self._add_missing_default_values(dict(vals)) for vals in vals_list]
         if any(v.get('verification_state', 'draft') != 'draft' for v in vals_list):
-            raise AccessError(_('Verification transitions are disabled until Phase 2.'))
-        return super().create(vals_list)
+            raise AccessError(_('Use authorized verification actions.'))
+        if any(self._metadata_fields() & v.keys() for v in vals_list):
+            raise AccessError(_('Revision and verification metadata are managed by workflow actions.'))
+        records = super().create(vals_list)
+        records._history('draft_created')
+        return records
     def write(self, vals):
-        if 'verification_state' in vals or any(r.verification_state != 'draft' for r in self):
-            raise AccessError(_('Verification transitions and historical edits are disabled in Phase 1.'))
+        if self._metadata_fields() & vals.keys() or 'verification_state' in vals:
+            raise AccessError(_('Use authorized workflow actions.'))
+        if any(r.verification_state != 'draft' for r in self):
+            raise AccessError(_('Historical mappings cannot be overwritten. Create a revision.'))
         return super().write(vals)
     @api.onchange('vehicle_config_id')
     def _onchange_vehicle(self):
