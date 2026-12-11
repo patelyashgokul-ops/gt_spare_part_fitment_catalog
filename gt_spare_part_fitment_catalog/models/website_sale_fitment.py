@@ -18,6 +18,13 @@ class SaleOrder(models.Model):
     def _website_fitment_validate_product(self, product):
         self.ensure_one()
         service = self._website_fitment_service()
+        from odoo.http import request
+        if request and request.is_frontend:
+            if self.website_id != request.env.website or self != request.cart:
+                raise AccessError(_('Cart unavailable.'))
+            # Linked products and generated variants must obey the visitor's
+            # publication and record rules even when core cart code uses sudo.
+            self.website_id.with_user(request.env.user)._fitment_service()._visible_product(product.id)
         selection = None
         if self.fitment_vehicle_config_id:
             selection = service._selection(self.fitment_vehicle_config_id.id, self.fitment_manufacturing_year)

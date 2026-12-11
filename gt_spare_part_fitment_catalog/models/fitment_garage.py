@@ -24,7 +24,10 @@ class Garage(models.Model):
     _active_identity = models.UniqueIndex('(user_id, website_id, vehicle_config_id, manufacturing_year) WHERE active')
     _default_identity = models.UniqueIndex('(user_id, website_id) WHERE active AND is_default')
 
-    @api.depends('vehicle_config_id', 'manufacturing_year', 'nickname', 'website_id')
+    @api.depends('vehicle_config_id', 'vehicle_config_id.active', 'vehicle_config_id.year_from',
+                 'vehicle_config_id.year_to', 'vehicle_config_id.model_id.active',
+                 'vehicle_config_id.make_id.active', 'vehicle_config_id.vehicle_type_id.active',
+                 'manufacturing_year', 'nickname', 'website_id')
     def _compute_name(self):
         for rec in self:
             try:
