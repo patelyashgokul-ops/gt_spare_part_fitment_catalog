@@ -20,3 +20,4 @@ editor_fitment_mapping,Fitment Mappings maintain,gt.fitment.mapping,group_editor
 company_part_reference,Part References company isolation,gt.fitment.reference,,crud,"[('company_id', 'in', company_ids)]"
 user_part_reference,Part References read,gt.fitment.reference,group_user,r,"[('id', '=', 0)]"
 editor_part_reference,Part References maintain,gt.fitment.reference,group_editor,cru,
+manager_settings,Company fitment policy settings,gt.fitment.settings,group_manager,cru,

@@ -27,9 +27,25 @@ class CatalogBase(models.AbstractModel):
         for company_id in sorted(set(company_ids)):
             self.env.cr.execute('UPDATE res_company SET write_date = write_date WHERE id = %s', [company_id])
 
+    def _validate_input(self, vals):
+        for name in ('year_from', 'year_to'):
+            if name in self._fields and name in vals:
+                value = vals[name]
+                if isinstance(value, bool) or not isinstance(value, (int, str)) or (isinstance(value, str) and not value.strip().isdigit()):
+                    raise ValidationError(_('Manufacturing years must be whole integer values.'))
+        derived = {'normalized_code', 'canonical_key', 'normalized_reference', 'normalized_manufacturer', 'product_tmpl_id'}
+        if self._name in ('gt.fitment.mapping', 'gt.fitment.reference'):
+            derived.add('product_id')
+        if self._name == 'gt.fitment.vehicle.config':
+            derived.update(('make_id', 'vehicle_type_id'))
+        if derived & vals.keys():
+            raise ValidationError(_('Derived catalog identities cannot be assigned directly.'))
+
     @api.model_create_multi
     def create(self, vals_list):
         vals_list = [dict(vals) for vals in vals_list]
+        for vals in vals_list:
+            self._validate_input(vals)
         self._serialize([v.get('company_id') or self.env.company.id for v in vals_list])
         for vals in vals_list:
             for key in ('name', 'code'):
@@ -40,6 +56,7 @@ class CatalogBase(models.AbstractModel):
 
     def write(self, vals):
         self.check_access('write')
+        self._validate_input(vals)
         self._serialize(self.company_id.ids + ([vals['company_id']] if vals.get('company_id') else []))
         if 'company_id' in vals and any(r.company_id.id != vals['company_id'] for r in self):
             raise ValidationError(_('Catalog company cannot be changed; create a new record.'))
