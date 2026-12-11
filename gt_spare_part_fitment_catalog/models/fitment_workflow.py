@@ -189,6 +189,8 @@ class FitmentWorkflow(models.Model):
 
     def action_submit(self):
         self.check_access('write')
+        self._serialize(self.company_id.ids)
+        self.invalidate_recordset()
         for rec in self:
             if rec.verification_state != 'draft' or not rec.active:
                 raise ValidationError(_('Only active drafts can be submitted.'))

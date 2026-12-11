@@ -92,6 +92,58 @@ class FitmentEngine(models.AbstractModel):
         if self.env.cr.fetchone():
             raise ValidationError(_('Contradictory verified overlap or duplicate verified applicability. Retire or revise the existing mapping.'))
 
+    def _mapping_domain(self, selection):
+        """One applicability predicate, shared by decisions and discovery."""
+        s = selection
+        return (Domain('company_id', '=', s['company_id']) & Domain('active', '=', True)
+                & Domain('verification_state', '=', 'verified')
+                & Domain('year_from', '<=', s['manufacturing_year'])
+                & Domain('year_to', '>=', s['manufacturing_year'])
+                & Domain('vehicle_type_id', '=', s['vehicle_type_id'])
+                & ((Domain('scope_type', '=', 'exact') & Domain('vehicle_config_id', '=', s['vehicle_config_id']))
+                   | (Domain('scope_type', '=', 'universal') & Domain('vehicle_config_id', '=', False))))
+
+    def _profile_state_domain(self, selection, state):
+        domain = (Domain('company_id', '=', selection['company_id']) & Domain('active', '=', True)
+                  & Domain('product_id.active', '=', True))
+        if state == 'all':
+            return domain
+        applicable = self._mapping_domain(selection)
+        positive = Domain('mapping_ids', 'any', applicable & Domain('applicability', '=', 'compatible'))
+        negative = Domain('mapping_ids', 'any', applicable & Domain('applicability', '=', 'incompatible'))
+        if state == 'compatible':
+            return domain & positive & ~negative
+        if state == 'incompatible':
+            return domain & negative & ~positive
+        if state == 'unknown':
+            return domain & ((positive & negative) | (Domain('fitment_required', '=', True) & ~positive & ~negative))
+        raise ValidationError(_('Unsupported compatibility discovery filter.'))
+
+    def _reference_state_domain(self, selection, state):
+        s, invalid = self._resolve_selection(selection)
+        if state == 'all':
+            return Domain.TRUE
+        if invalid:
+            return Domain.TRUE if state == 'unknown' else Domain.FALSE
+        profiles = self._profile_state_domain(s, state)
+        domain = Domain('fitment_profile_ids', 'any', profiles)
+        if state == 'unknown':
+            active_profile = Domain('company_id', '=', s['company_id']) & Domain('active', '=', True)
+            domain |= Domain('fitment_profile_ids', 'not any', active_profile)
+        return domain
+
+    def _find_by_state(self, selection, state='compatible', limit=50, offset=0, category_id=None):
+        s, invalid = self._resolve_selection(selection)
+        if invalid:
+            return []
+        domain = self._profile_state_domain(s, state)
+        if category_id:
+            domain &= Domain('product_id.categ_id', 'child_of', category_id)
+        profiles = self.env['gt.fitment.part.profile'].search(
+            domain, limit=max(1, min(int(limit), 100)), offset=max(0, int(offset)), order='product_id, id')
+        decisions = self._evaluate_batch(profiles.product_id, s)
+        return [r for r in decisions if state == 'all' or r['state'] == state]
+
     def _evaluate_batch(self, products, selection):
         s, invalid = self._resolve_selection(selection)
         # Service authorization belongs to the service caller, even if an
@@ -107,10 +159,7 @@ class FitmentEngine(models.AbstractModel):
         by_product = {p.product_id.id: p for p in profiles}
         mappings = self.env['gt.fitment.mapping']
         if not invalid:
-            mappings = mappings.search([('profile_id', 'in', profiles.ids), ('active', '=', True),
-                ('verification_state', '=', 'verified'), ('year_from', '<=', s['manufacturing_year']),
-                ('year_to', '>=', s['manufacturing_year']), ('vehicle_type_id', '=', s['vehicle_type_id']),
-                '|', ('vehicle_config_id', '=', s['vehicle_config_id']), ('scope_type', '=', 'universal')])
+            mappings = mappings.search(Domain('profile_id', 'in', profiles.ids) & self._mapping_domain(s))
         grouped = defaultdict(list)
         for m in mappings:
             grouped[m.product_id.id].append(m)
@@ -145,28 +194,9 @@ class FitmentEngine(models.AbstractModel):
         return self._evaluate_batch(product, selection)[0]
 
     def _find_compatible(self, selection, limit=50, offset=0, category_id=None):
-        s, reason = self._resolve_selection(selection)
-        if reason:
-            return []
-        limit = max(1, min(int(limit), 100))
-        offset = max(0, int(offset))
-        domain = [('company_id', '=', s['company_id']), ('active', '=', True),
-                  ('profile_id.active', '=', True), ('verification_state', '=', 'verified'),
-                  ('applicability', '=', 'compatible'),
-                  ('year_from', '<=', s['manufacturing_year']), ('year_to', '>=', s['manufacturing_year']),
-                  ('vehicle_type_id', '=', s['vehicle_type_id']), '|',
-                  ('vehicle_config_id', '=', s['vehicle_config_id']), ('scope_type', '=', 'universal')]
-        if category_id:
-            domain.append(('profile_id.product_id.categ_id', 'child_of', category_id))
-        # Group before pagination: one product may have many positive evidence rows.
-        groups = self.env['gt.fitment.mapping']._read_group(domain, ['profile_id'], order='profile_id', limit=limit, offset=offset)
-        products = self.env['product.product']
-        for (profile,) in groups:
-            products |= profile.product_id
-        products = products.filtered_domain([('active', '=', True)])
-        return [r for r in self._evaluate_batch(products, s) if r['state'] == 'compatible']
+        return self._find_by_state(selection, 'compatible', limit, offset, category_id)
 
-    def _search_references(self, term, company_id, partial=False, limit=50, offset=0, category_id=None):
+    def _search_references(self, term, company_id, partial=False, limit=50, offset=0, category_id=None, selection=None, state='all'):
         self._authorize(company_id)
         term = normalize(term)
         if not term:
@@ -183,6 +213,10 @@ class FitmentEngine(models.AbstractModel):
             Domain('fitment_profile_ids.reference_ids', 'any', refs) | Domain('name', op, pattern))
         if category_id:
             domain &= Domain('categ_id', 'child_of', category_id)
+        if selection:
+            if selection.get('company_id') != company_id:
+                raise ValidationError(_('Reference and vehicle selection companies must agree.'))
+            domain &= self._reference_state_domain(selection, state)
         products = self.env['product.product'].search(domain, limit=limit, offset=offset, order='default_code, id')
         return [{'product_id':p.id, 'match_mode':'partial' if partial else 'exact',
                  'state':'unknown', 'reason_code':'REFERENCE_ONLY',

@@ -74,29 +74,24 @@ class FitmentFinder(models.TransientModel):
         selected = bool(self.vehicle_type_id or self.make_id or self.model_id or self.vehicle_config_id or self.manufacturing_year)
         reason = engine._resolve_selection(selection)[1] if selected else None
         if self.search_term:
-            results = engine._search_references(self.search_term, self.company_id.id, self.partial_search, self.limit, self.offset, self.product_category_id.id)
+            results = engine._search_references(self.search_term, self.company_id.id, self.partial_search,
+                self.limit, self.offset, self.product_category_id.id,
+                selection=selection if selected else None, state=self.result_filter)
             if selected:
                 products = self.env['product.product'].browse([r['product_id'] for r in results])
                 results = engine._evaluate_batch(products, selection)
                 if self.result_filter != 'all':
                     results = [r for r in results if r['state'] == self.result_filter]
         elif selected and not reason:
-            if self.result_filter == 'compatible':
-                results = engine._find_compatible(selection, self.limit, self.offset, self.product_category_id.id)
-            else:
-                domain = [('company_id', '=', self.company_id.id), ('active', '=', True)]
-                if self.product_category_id:
-                    domain.append(('product_id.categ_id', 'child_of', self.product_category_id.id))
-                profiles = self.env['gt.fitment.part.profile'].search(domain, order='product_id', limit=self.limit, offset=self.offset)
-                results = engine._evaluate_batch(profiles.product_id, selection)
-                if self.result_filter != 'all':
-                    results = [r for r in results if r['state'] == self.result_filter]
+            results = engine._find_by_state(selection, self.result_filter, self.limit, self.offset, self.product_category_id.id)
         else:
             results = []
+        values = []
         for r in results:
-            self.env['gt.fitment.finder.result'].create(dict(wizard_id=self.id, company_id=self.company_id.id,
+            values.append(dict(wizard_id=self.id, company_id=self.company_id.id,
                 product_id=r['product_id'], compatibility_state=r['state'], reason_code=r['reason_code'],
                 compatibility_message=r['message'], verified_mapping_count=len(r.get('mapping_ids', []))))
+        self.env['gt.fitment.finder.result']._create_search_results(self, values)
         super().write({'search_performed':True, 'message': reason or ('Reference discovery only; no compatibility established.' if not selected else 'Results are informational. Re-evaluate before any future order decision.')})
         return {'type':'ir.actions.act_window', 'res_model':self._name, 'res_id':self.id, 'view_mode':'form', 'target':'current'}
 
@@ -124,12 +119,16 @@ class FitmentFinderResult(models.TransientModel):
 
     @api.model_create_multi
     def create(self, vals_list):
+        raise AccessError(_('Finder decisions are generated only by the Parts Finder search action.'))
+
+    def _create_search_results(self, wizard, vals_list):
+        wizard.ensure_one()
+        wizard._owner()
+        wizard.check_access('write')
         for vals in vals_list:
-            wizard = self.env['gt.fitment.finder.wizard'].browse(vals.get('wizard_id'))
-            wizard._owner()
             product = self.env['product.product'].browse(vals.get('product_id'))
             product.check_access('read')
-            if wizard.company_id.id != vals.get('company_id') or (product.company_id and product.company_id != wizard.company_id):
+            if wizard.id != vals.get('wizard_id') or wizard.company_id.id != vals.get('company_id') or (product.company_id and product.company_id != wizard.company_id):
                 raise AccessError(_('Invalid result company.'))
         return super().create(vals_list)
 
