@@ -104,6 +104,12 @@ records are immutable through the Phase 1 ORM. Source type, source reference
 and source date are available for future evidence validation, but no incomplete
 approval workflow is shipped.
 
+Creation validates effective ORM defaults before applying integrity checks.
+This includes caller-supplied ``default_*`` context values and stored defaults,
+so omitted fields cannot bypass draft-state, archive authorization, whole-year,
+derived-field, or company validation. A profile's default product is resolved
+before locking its template for company consistency.
+
 Reference identity is profile, reference type, casefolded/trimmed reference
 number and casefolded/trimmed manufacturer. Original display values are
 preserved. Punctuation and internal whitespace are preserved deliberately:

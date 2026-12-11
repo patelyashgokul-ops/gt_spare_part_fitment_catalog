@@ -41,6 +41,21 @@ class CatalogBase(models.AbstractModel):
         if derived & vals.keys():
             raise ValidationError(_('Derived catalog identities cannot be assigned directly.'))
 
+    @api.model
+    def default_get(self, names):
+        # Odoo converts integer defaults before returning them. Inspect raw
+        # context/user defaults first so a fractional year cannot be truncated.
+        stored_defaults = self.env['ir.default']._get_model_defaults(self._name)
+        raw_defaults = {}
+        for name in names:
+            key = 'default_' + name
+            if key in self.env.context:
+                raw_defaults[name] = self.env.context[key]
+            elif name in stored_defaults:
+                raw_defaults[name] = stored_defaults[name]
+        self._validate_input(raw_defaults)
+        return super().default_get(names)
+
     @api.model_create_multi
     def create(self, vals_list):
         self.check_access('create')
