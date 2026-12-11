@@ -247,3 +247,64 @@ Standard inventory, pricing, monetary fields and accounting behavior are retaine
 Actual runtime commands, logs, tests, benchmarks and acceptance status are in
 ``.test/``. Backend UI-contract checks do not verify visual CSS/browser rendering.
 See ``.test/development_state.md`` for the authoritative current phase decision.
+
+Website vehicle finder and My Garage (Phase 4)
+---------------------------------------------
+
+Install the standard Community eCommerce application with this addon. Configure
+each website under its standard website form, in the Spare-Part Fitment group.
+Website administrators control display switches and public assistance text;
+company sales policy remains protected by the existing Fitment Manager workflow.
+Disabling the finder does not disable cart, payment or confirmation validation.
+
+The shop and product pages offer dependent vehicle type, make, model, bounded
+manufacturing year and exact configuration choices. Choose the exact engine and
+other qualifiers, then select Use this vehicle. The server validates every final
+choice. Multiple configurations are never resolved by picking the first record.
+Guest selections remain in the standard server-managed session, separately for
+each website. An existing nonempty cart's persisted vehicle is authoritative.
+
+Use Verified compatible parts only to restrict the standard shop before counts
+and pagination. Categories, attributes, prices, sorting, publication and standard
+pricelists remain Odoo's responsibility. A listed template has at least one
+compatible variant; its other variants may require different vehicles. The
+product panel checks the exact selected variant and uses neutral guidance if
+verification fails. No manager exception is labelled as verified fitment.
+
+Public reference discovery is opt-in per reference using Website Visible.
+Existing reference records remain private by default. Names and SKUs retain
+standard website search behavior; approved OEM, MPN, aftermarket and alternative
+references extend it. Matching punctuation is retained. A reference match never
+proves fitment or technical interchangeability. Private notes are never returned.
+
+Authenticated customers use My Account / My Garage to save their selected
+vehicle, rename it, replace its vehicle details with the current validated
+selection, set a default, archive, restore or select it for shopping. Garages
+belong to the individual login and website, not all contacts of a commercial
+partner. Duplicate active vehicles are prohibited. There is at most one active
+default per login/website; archiving the default leaves no default. Invalidated
+configurations remain visible as unavailable and must be corrected before reuse.
+Login never saves a guest vehicle automatically. Empty carts prefer the current
+valid session selection, then the eligible saved default. Nonempty carts retain
+their persisted vehicle. Logout relies on standard Odoo session cleanup; no
+private garage payload is stored in the vehicle session.
+
+Changing a nonempty cart's vehicle opens a review page. Cancel leaves it intact;
+Apply retains all products, invalidates approvals through the existing sales
+workflow and blocks checkout for unresolved required fitments. Stale cart
+revisions require a reload. Conflicting recovery carts require an explicit choice
+between the current and saved cart; their products are never silently merged.
+
+Public additions require current verified compatibility for required products.
+Unknown, incompatible and invalid selections are blocked without public overrides.
+Ordinary products remain purchasable. Standard cart controls allow reductions and
+removal of problematic lines. Checkout readiness, transaction creation and final
+confirmation each evaluate current catalog data. Staff-assisted exceptions still
+require the existing independent approval and current fingerprint.
+
+If fitment becomes invalid after payment, the provider's actual result is retained,
+the order remains unconfirmed, an internal note and manager review activities are
+recorded, and fulfillment cannot begin through confirmation. Customers see that
+payment is received or authorized while the order remains unconfirmed. Standard
+refund and reconciliation tools remain available to authorized staff. No gateway,
+automatic refunds, external catalogs, VIN data or dashboard is introduced.
