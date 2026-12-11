@@ -1,10 +1,130 @@
 Spare-Part Fitment Catalog
 ==========================
 
+Phase 3 internal operations
+---------------------------
+
+Catalog Editors use Imports / Import Data to download a template, choose a company
+and upload UTF-8 CSV. Comma delimiter, UTF-8 BOM, quoted delimiters and embedded
+newlines are supported. Limits are 1 MiB, 1,000 nonblank data rows and 4,096
+characters per field. Split larger files. Headers are exact and case-sensitive;
+unknown, duplicate or missing required headers reject the file. All examples are
+fictitious and establish no automotive compatibility.
+
+Vehicle CSV requires vehicle_type_code, vehicle_type_name, make_code, make_name,
+model_code, model_name, configuration_code, configuration_name, year_from,
+year_to. Optional: generation, engine_code, engine_description, fuel_type,
+body_type, transmission, market_code, notes. Codes resolve within the operating
+company (model codes also within make). Years are whole inclusive years,
+1886–2100. Identical parents/configurations are reused; conflicting names,
+mechanical identities and overlapping identical ranges are rejected. No master
+overwrite is supported.
+
+Mapping CSV requires product_sku, scope_type, year_from, year_to, applicability,
+source_type, source_reference. Optional columns: vehicle_configuration_code,
+vehicle_type_code, source_date, notes. Exact scope requires a known active
+configuration; universal requires an explicit type and an empty configuration.
+Applicability is compatible or incompatible. Source types are manufacturer,
+supplier, technical, database, inspection, other. Source references need at least
+12 meaningful characters; source_date uses YYYY-MM-DD. This validates supplied
+metadata, not its truth. Imported mappings always remain draft. Managers review
+evidence and use the existing verification/revision actions afterwards.
+
+Reference CSV requires product_sku, reference_type, reference_number. Optional:
+manufacturer_name, source_reference, notes. Types: oem, mpn, aftermarket, cross.
+Original reference values are preserved; identity trims/casefolds without removing
+punctuation. Shared references across distinct variants are legitimate and never
+imply compatibility or interchangeability.
+
+SKU lookup is normalized exact lookup among accessible shared/company products;
+missing, archived or ambiguous variants are errors. Imports never create products.
+Missing profiles are explicitly proposed in preview, with fitment_required enabled.
+Existing profile requirements are preserved. Existing identical mappings/references
+are skipped; conflicting sources/notes are rejected instead of overwritten.
+
+Preview creates import records and one private original-file attachment only.
+The row view preserves original values, physical starting CSV line numbers,
+normalized operations, proposed profiles, warnings, duplicates and errors. Any
+blocking row rejects the whole batch. Correct the CSV and upload a new batch.
+Changing a wizard's upload/company/type cancels its earlier unapplied preview.
+Completed batches remain immutable. Error reports quote user data safely and
+neutralize spreadsheet formulas; they contain no traceback or server configuration.
+
+Fitment Managers apply reviewed batches. Apply checks file/payload hashes, locks
+the company, and resolves current records again. Newly required operations must
+have been reviewed; changed proposals need new validation. All catalog writes use
+normal model create and constraints inside one savepoint. A failure rolls back
+all production records and records a sanitized execution failure. Serialization
+failures propagate for whole-request retry. Repeated application is idempotent.
+Business identities, not checksums, govern repeated-file idempotency.
+
+Sales users select one exact configuration and manufacturing year per quotation.
+The central engine validates the hierarchy, company, activity and year range.
+Parent/year changes clear dependent selections, invalidate approvals and refresh
+informational line results. Parts Finder opens with the quotation selection and
+adds only a freshly verified compatible variant through standard sale-line create.
+Odoo retains pricing, descriptions, taxes, fiscal position and UoM behavior.
+
+Confirmation re-evaluates current verified evidence under the catalog company
+lock before Odoo writes the confirmed state or launches stock/procurement. Known
+incompatibility and catalog conflicts always block, including when requirements
+or general enforcement are disabled. Required unknown fitment follows company
+policy: block or independent manager exception. Missing/ambiguous/inactive/invalid
+vehicles and technical failures cannot receive exceptions. Unmanaged products
+and optional profiles without applicable negative evidence retain ordinary sales
+behavior. Not Required does not mean verified compatibility.
+
+Fresh-company enforcement defaults to enabled and unknown policy to block.
+An upgrade preserves existing company settings; review the former Phase 2 reserved
+enable setting before operational use. Disabling general enforcement permits
+missing evidence under company policy but never overrides verified incompatibility.
+Only Fitment Managers can change requirements/archive profiles or change policy
+through the dedicated settings interface. Product requirement changes are tracked.
+
+Eligible exceptions are restricted to NO_VERIFIED_MAPPING (the engine also
+reserves NO_FITMENT_PROFILE; an unmanaged product has no sales requirement).
+Request from a quotation line with a meaningful business justification. An
+independent Fitment Manager with actual order/company access must approve with a
+meaningful reason. No manager is granted additional sales-order rights by this
+addon. If no authorized independent reviewer exists, the request stays pending.
+Evidence remains private, token-free, linked to its exception, and immutable after
+review. Approval never creates a mapping and never changes Unknown to Compatible.
+
+The canonical SHA-256 fingerprint includes company, order/line, customer, exact
+variant, quantity/UoM, exact vehicle/year/mechanical identity, profile requirements,
+applicable verified mapping revisions, decision/reason and company policy.
+Targeted catalog/transaction changes invalidate active requests/approvals. Final
+confirmation rechecks the fingerprint and reviewer authority regardless of stored
+state. Cancellation invalidates active approvals; duplication copies neither
+exceptions nor snapshots. Successful confirmation consumes approval once. Failure
+rolls back state, stock operations, snapshots and consumption together.
+
+Each relevant line receives an immutable confirmation-event snapshot containing
+textual product/customer/vehicle identities, quantity/UoM, qualifiers, original
+decision/revision data and exception approval context. Managers cannot edit or
+delete snapshots. Cancellation/reconfirmation produces a new event. Consumed
+exceptions cannot authorize reconfirmation. Confirmed fitment-relevant amendments
+are blocked; use Odoo's standard cancellation/correction process, then fresh
+validation. Deliveries, invoices, cancellations and refunds retain standard flows.
+
+Direct creation/writing of confirmed state is rejected: integrations must call
+action_confirm. The trusted state write uses a cursor/order-scoped Python
+capability, not a client-supplied context flag. Import, exception and snapshot
+models have company rules; sales history additionally uses the real order access
+domain. Public/portal users have no private model or file access.
+
+All mutating catalog/sales decisions use the existing ascending company-row UPDATE
+lock, followed by order locks. Under REPEATABLE READ a concurrent stale operation
+must retry the entire request. Coarse company serialization favors correctness;
+production contention and large-catalog capacity require later load testing.
+Test fixtures, receipts, logs, backend UI contracts and measurements live in .test.
+Visual browser/CSS/responsive rendering is not verified. Phase 4 website selection,
+public error handling, My Garage and the final dashboard remain outside this phase.
+
 Golok Technology | Odoo 20 Community | OPL-1 | Version 20.0.1.0.0
 
 Phase 2 implements internal vehicle compatibility discovery and evidence review.
-Sales enforcement, import preview, website and customer garages are later phases.
+Website selection and customer garages remain later phases.
 No customer release package or Apps Store description is produced in this phase.
 
 Matching service

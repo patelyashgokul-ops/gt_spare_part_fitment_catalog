@@ -37,6 +37,17 @@ class SaleOrder(models.Model):
     fitment_exception_ids = fields.One2many('gt.fitment.exception', 'order_id', copy=False)
     fitment_snapshot_ids = fields.One2many('gt.fitment.sale.snapshot', 'order_id', copy=False)
 
+    def _fitment_input(self, values):
+        if 'fitment_manufacturing_year' in values:
+            value = values['fitment_manufacturing_year']
+            if value not in (None, False, 0, '') and (isinstance(value, bool) or not isinstance(value, (int, str)) or isinstance(value, str) and not value.isdigit()):
+                raise ValidationError(_('Manufacturing year must be a whole integer, without decimals.'))
+
+    @api.model
+    def default_get(self, names):
+        self._fitment_input({name: self.env.context['default_' + name] for name in names if 'default_' + name in self.env.context})
+        return super().default_get(names)
+
     def _fitment_lock(self):
         self.check_access('write')
         self.env['gt.fitment.part.profile']._serialize(self.company_id.ids)
@@ -124,6 +135,7 @@ class SaleOrder(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for values in vals_list:
+            self._fitment_input(values)
             defaults = self._add_missing_default_values(dict(values))
             if defaults.get('state') == 'sale' or any(k.startswith('fitment_') and k not in VEHICLE_FIELDS for k in defaults):
                 raise AccessError(_('Create a quotation and use standard confirmation. Fitment results cannot be supplied.'))
@@ -132,6 +144,7 @@ class SaleOrder(models.Model):
         return orders
 
     def write(self, vals):
+        self._fitment_input(vals)
         if 'fitment_checked_at' in vals or {'fitment_snapshot_ids', 'fitment_exception_ids'} & vals.keys():
             raise AccessError(_('Fitment history is controlled by workflow actions.'))
         if vals.get('state') == 'sale':
@@ -226,6 +239,9 @@ class SaleOrder(models.Model):
                     if result['reason_code'] in ('INACTIVE_PROFILE', 'INACTIVE_PRODUCT'):
                         raise UserError(_('%s: %s', line.product_id.display_name, result['message']))
                     enforce = policy['enabled'] and result['fitment_required']
+                    selected = any(order._fitment_selection()[k] for k in ('vehicle_type_id', 'make_id', 'model_id', 'vehicle_config_id', 'manufacturing_year'))
+                    if selected and result['state'] == 'unknown' and result['reason_code'] not in ELIGIBLE:
+                        raise UserError(_('%s: %s. Correct the vehicle selection before confirmation.', line.product_id.display_name, result['message']))
                     if enforce and result['state'] == 'unknown':
                         if result['reason_code'] not in ELIGIBLE or policy['unknown'] != 'exception':
                             raise UserError(_('%s: %s. Confirmation blocked.', line.product_id.display_name, result['message']))
