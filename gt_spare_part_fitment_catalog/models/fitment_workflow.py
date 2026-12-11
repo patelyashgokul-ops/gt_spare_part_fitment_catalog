@@ -68,6 +68,8 @@ class FitmentWorkflow(models.Model):
         for rec in self:
             if not rec.source_type or not (rec.source_reference or '').strip() and not rec.evidence_attachment_ids:
                 raise ValidationError(_('A documented source reference or private evidence attachment is required.'))
+            if not rec.evidence_attachment_ids and len((rec.source_reference or '').strip()) < 12:
+                raise ValidationError(_('Describe the document, catalogue location, or recorded test. A part number alone is not fitment evidence (minimum 12 characters).'))
             if not (rec.verification_notes or '').strip():
                 raise ValidationError(_('Record manager review notes explaining the applicability evidence.'))
             rec.evidence_attachment_ids.check_access('read')

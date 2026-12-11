@@ -22,6 +22,7 @@
             <list create="false" edit="false" delete="false" decoration-success="compatibility_state == 'compatible'" decoration-danger="compatibility_state == 'incompatible'" decoration-warning="compatibility_state == 'unknown'">
               <field name="product_id"/><field name="default_code"/><field name="compatibility_state" widget="badge"/><field name="reason_code"/><field name="compatibility_message"/><field name="verified_mapping_count"/>
               <button name="action_product" type="object" string="Product"/><button name="action_fitments" type="object" string="Fitments"/><button name="action_references" type="object" string="References"/>
+              <button name="action_evidence" type="object" string="Evidence" groups="gt_spare_part_fitment_catalog.group_editor"/>
             </list>
           </field>
         </sheet>

@@ -119,6 +119,8 @@ class FitmentFinderResult(models.TransientModel):
     reason_code = fields.Char()
     compatibility_message = fields.Char()
     verified_mapping_count = fields.Integer()
+    matched_vehicle = fields.Many2one(related='wizard_id.vehicle_config_id')
+    manufacturing_year = fields.Integer(related='wizard_id.manufacturing_year')
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -155,3 +157,12 @@ class FitmentFinderResult(models.TransientModel):
         self.env['gt.fitment.reference'].check_access('read')
         return {'type':'ir.actions.act_window', 'res_model':'gt.fitment.reference', 'view_mode':'list,form',
                 'domain':[('product_id','=',self.product_id.id),('company_id','=',self.company_id.id)]}
+
+    def action_evidence(self):
+        self._authorize()
+        engine = self.env['gt.fitment.engine']
+        current = engine._evaluate(self.product_id, self.wizard_id._selection())
+        mappings = self.env['gt.fitment.mapping'].browse(current['mapping_ids'])
+        engine._evidence(mappings)
+        return {'type':'ir.actions.act_window', 'res_model':'gt.fitment.mapping', 'view_mode':'list,form',
+                'domain':[('id','in',mappings.ids)]}

@@ -18,9 +18,10 @@
     <field name="privilege_id" ref="privilege_fitment"/>
     <field name="implied_ids" eval="[(4, ref('group_editor'))]"/>
   </record>
-  <record id="rule_private_fitment_attachments" model="ir.rule">
+  <record id="rule_private_fitment_attachments" model="ir.access">
     <field name="name">Private fitment evidence reviewers</field>
     <field name="model_id" ref="base.model_ir_attachment"/>
-    <field name="domain_force">[('res_model', '!=', 'gt.fitment.mapping')] if not user.has_group('gt_spare_part_fitment_catalog.group_editor') else ['|', ('res_model', '!=', 'gt.fitment.mapping'), ('company_id', 'in', company_ids)]</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('res_model', '!=', 'gt.fitment.mapping')] if not user.has_group('gt_spare_part_fitment_catalog.group_editor') else ['|', ('res_model', '!=', 'gt.fitment.mapping'), ('company_id', 'in', company_ids)]</field>
   </record>
 </odoo>
