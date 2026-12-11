@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="website_fitment_form" model="ir.ui.view">
+        <field name="name">website.fitment.configuration</field>
+        <field name="model">website</field>
+        <field name="inherit_id" ref="website.view_website_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Spare-Part Fitment" groups="website.group_website_designer">
+                    <field name="fitment_finder_enabled"/>
+                    <field name="fitment_show_shop_selector"/>
+                    <field name="fitment_show_product_status"/>
+                    <field name="fitment_enable_my_garage"/>
+                    <field name="fitment_show_reference_search"/>
+                    <field name="fitment_default_compatible_filter"/>
+                    <field name="fitment_public_help_text"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+    <record id="reference_public_visibility" model="ir.ui.view">
+        <field name="name">fitment.reference.public.visibility</field>
+        <field name="model">gt.fitment.reference</field>
+        <field name="inherit_id" ref="part_reference_form"/>
+        <field name="arch" type="xml">
+            <field name="reference_number" position="after"><field name="website_visible"/></field>
+        </field>
+    </record>
+</odoo>

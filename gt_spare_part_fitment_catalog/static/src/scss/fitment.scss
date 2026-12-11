@@ -1,0 +1,14 @@
+.gt-fitment {
+    .form-label { display: block; width: 100%; }
+    .gt-selected { min-height: 1.5em; }
+    .gt-error:empty { display: none; }
+    select:focus-visible, button:focus-visible, a:focus-visible {
+        outline: 3px solid var(--bs-primary); outline-offset: 3px;
+    }
+}
+.gt-product-fitment {
+    .gt-product-status { min-height: 3em; font-weight: 600; }
+    [data-state='compatible'] { color: var(--bs-success); }
+    [data-state='incompatible'], [data-state='error'] { color: var(--bs-danger); }
+}
+.gt-shop-selector { width: 100%; }

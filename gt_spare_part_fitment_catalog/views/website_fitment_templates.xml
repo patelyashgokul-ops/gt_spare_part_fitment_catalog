@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="selector" name="Vehicle finder">
+        <section class="gt-fitment card border-0 shadow-sm my-4" aria-label="Vehicle finder">
+            <div class="card-body">
+                <h2 class="h5">Find parts for your vehicle</h2>
+                <p t-out="website.fitment_public_help_text"/>
+                <p class="gt-selected fw-semibold" role="status" aria-live="polite"/>
+                <form action="/fitment/select" method="post" class="gt-selector">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="revision" class="gt-revision"/>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6 col-xl"><label class="form-label">Vehicle type<select name="type_id" class="form-select gt-option" data-stage="types"><option value="">Choose vehicle type</option></select></label></div>
+                        <div class="col-12 col-md-6 col-xl"><label class="form-label">Make<select name="make_id" class="form-select gt-option" data-stage="makes" disabled="disabled"><option value="">Choose make</option></select></label></div>
+                        <div class="col-12 col-md-6 col-xl"><label class="form-label">Model<select name="model_id" class="form-select gt-option" data-stage="models" disabled="disabled"><option value="">Choose model</option></select></label></div>
+                        <div class="col-12 col-md-6 col-xl"><label class="form-label">Manufacturing year<select name="year" class="form-select gt-option" data-stage="years" disabled="disabled"><option value="">Choose year</option></select></label></div>
+                        <div class="col-12 col-xl-4"><label class="form-label">Exact configuration<select name="config_id" class="form-select gt-option" data-stage="configs" disabled="disabled" required="required"><option value="">Choose exact configuration</option></select></label></div>
+                    </div>
+                    <p class="gt-error text-danger mt-2" role="alert"/>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <button class="btn btn-primary" type="submit">Use this vehicle</button>
+                        <button class="btn btn-outline-secondary" name="clear" value="1" type="submit" formnovalidate="formnovalidate">Clear vehicle</button>
+                        <a t-if="website.fitment_enable_my_garage" class="btn btn-link" href="/my/garage">My Garage</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </template>
+    <template id="shop_selector" inherit_id="website_sale.products" name="Shop vehicle finder">
+        <xpath expr="//div[@id='wrap']" position="inside">
+            <div t-if="website.fitment_finder_enabled and website.fitment_show_shop_selector" class="container gt-shop-selector order-first">
+                <t t-call="gt_spare_part_fitment_catalog.selector"/>
+                <form method="get" class="mb-3">
+                    <input t-foreach="request.httprequest.args.items()" t-as="arg" t-if="arg[0] not in ('compatible', 'page')" type="hidden" t-att-name="arg[0]" t-att-value="arg[1]"/>
+                    <label class="form-label">Parts to show<select class="form-select" name="compatible"><option value="0">All parts</option><option value="1" t-att-selected="request.httprequest.args.get('compatible') == '1'">Verified compatible parts only</option></select></label>
+                    <button class="btn btn-outline-primary ms-2" type="submit">Apply filter</button>
+                    <p class="small text-muted">Select an exact vehicle first. Reference matches alone do not establish compatibility.</p>
+                </form>
+            </div>
+        </xpath>
+    </template>
+    <template id="product_status" inherit_id="website_sale.product" name="Exact variant fitment panel">
+        <xpath expr="//div[@id='product_details']" position="inside">
+            <section t-if="website.fitment_show_product_status" class="gt-product-fitment card my-3" aria-label="Vehicle compatibility">
+                <div class="card-body">
+                    <h2 class="h5">Vehicle compatibility</h2>
+                    <p class="gt-product-vehicle"/>
+                    <p class="gt-product-status" role="status" aria-live="polite">Select your vehicle to check compatibility.</p>
+                    <a href="#gt-vehicle-selector">Change vehicle</a>
+                    <span class="mx-2">·</span><a t-att-href="'/shop?compatible=1&amp;category=%s' % (product.public_categ_ids[:1].id or '')">Browse compatible parts in this category</a>
+                    <p class="small text-muted mt-2">Fitment does not establish technical interchangeability or manufacturer certification.</p>
+                </div>
+            </section>
+            <div t-if="website.fitment_finder_enabled" id="gt-vehicle-selector"><t t-call="gt_spare_part_fitment_catalog.selector"/></div>
+            <p t-else="" class="alert alert-info">Contact the seller for help selecting a vehicle before buying fitment-required parts.</p>
+        </xpath>
+    </template>
+    <template id="cart_status" inherit_id="website_sale.cart" name="Cart fitment summary">
+        <xpath expr="//t[@t-call='website_sale.checkout_layout']" position="inside">
+            <section t-if="website_sale_order" class="container my-3">
+                <h2 class="h5">Review vehicle compatibility</h2>
+                <t t-call="gt_spare_part_fitment_catalog.selector" t-if="website.fitment_finder_enabled"/>
+                <ul><li t-foreach="website_sale_order._website_fitment_summary()" t-as="line"><strong t-out="line['name']"/>: <span t-out="line['message']"/></li></ul>
+                <p>Remove affected parts using the cart controls, change your vehicle, or contact the seller.</p>
+                <a href="/shop?compatible=1">Find verified compatible parts</a><span class="mx-2">·</span><a href="/contactus">Contact seller</a>
+            </section>
+        </xpath>
+    </template>
+    <template id="vehicle_review" name="Review vehicle change">
+        <t t-call="website.layout"><main class="container py-5"><h1 class="h3">Review your vehicle change</h1>
+            <p t-out="summary"/><p>Review every affected part before applying this change. Products stay in your cart. Checkout requires valid compatibility.</p>
+            <ul><li t-foreach="lines" t-as="line"><strong t-out="line['name']"/>: <span t-out="line['message']"/></li></ul>
+            <form action="/fitment/select" method="post">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="revision" t-att-value="revision"/>
+                <input type="hidden" name="confirm" value="1"/>
+                <input type="hidden" name="config_id" t-att-value="selection['vehicle_config_id'] if selection else ''"/>
+                <input type="hidden" name="year" t-att-value="selection['manufacturing_year'] if selection else ''"/>
+                <input t-if="not selection" type="hidden" name="clear" value="1"/>
+                <button class="btn btn-primary">Apply vehicle change</button><a href="/shop/cart" class="btn btn-link">Cancel</a>
+            </form>
+        </main></t>
+    </template>
+    <template id="fitment_error" name="Vehicle assistance"><t t-call="website.layout"><main class="container py-5"><h1 class="h3">Vehicle compatibility needs attention</h1><p role="alert" t-out="message"/><a href="/shop/cart" class="btn btn-primary">Review cart</a><a href="/contactus" class="btn btn-link">Contact seller</a></main></t></template>
+    <template id="garage" name="My Garage">
+        <t t-call="portal.portal_layout"><t t-set="breadcrumbs_searchbar" t-value="True"/>
+            <h1 class="h3">My Garage</h1><p>Save an exact vehicle for future purchases. Your saved vehicles belong only to your account on this website.</p>
+            <t t-call="gt_spare_part_fitment_catalog.selector" t-if="website.fitment_finder_enabled"/>
+            <form action="/my/garage/save" method="post" class="card card-body mb-4">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <label class="form-label">Nickname<input name="nickname" maxlength="120" class="form-control"/></label>
+                <button class="btn btn-primary align-self-start">Save selected vehicle</button>
+            </form>
+            <p t-if="not garages" class="alert alert-info">Your garage is empty. Select a vehicle above, then save it here.</p>
+            <div class="row g-3"><div t-foreach="garages" t-as="vehicle" class="col-12 col-lg-6"><article class="card h-100"><div class="card-body">
+                <h2 class="h5" t-out="vehicle.name"/><p t-if="vehicle.is_default" class="badge text-bg-primary">Default vehicle</p>
+                <p t-if="not vehicle.available" class="text-danger">Vehicle unavailable. Update its configuration before selecting.</p>
+                <p t-else="" t-out="website._fitment_service()._summary(website._fitment_service()._selection(vehicle.vehicle_config_id.id, vehicle.manufacturing_year))"/>
+                <p t-if="not vehicle.active">Archived</p>
+                <form action="/my/garage/save" method="post" class="gt-garage-form">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="garage_id" t-att-value="vehicle.id"/>
+                    <input type="hidden" name="revision" class="gt-revision"/>
+                    <label class="form-label">Nickname<input name="nickname" t-att-value="vehicle.nickname" maxlength="120" class="form-control"/></label>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-outline-secondary" name="action" value="rename">Save nickname</button>
+                        <button t-if="vehicle.active and vehicle.available" class="btn btn-primary" name="action" value="select">Use for shopping</button>
+                        <button t-if="vehicle.active and vehicle.available" class="btn btn-outline-primary" name="action" value="default">Make default</button>
+                        <button t-if="vehicle.active" class="btn btn-outline-secondary" name="action" value="archive">Archive vehicle</button>
+                        <button t-elif="vehicle.available" class="btn btn-outline-primary" name="action" value="restore">Restore vehicle</button>
+                    </div>
+                    <details class="mt-3"><summary>Change vehicle details</summary><p>Choose the replacement vehicle in the finder, then enter its exact configuration and year.</p><label>Configuration ID<input type="number" min="1" name="config_id" class="form-control"/></label><label>Manufacturing year<input type="number" min="1886" max="2100" name="year" class="form-control"/></label><button name="action" value="save" class="btn btn-outline-primary">Update vehicle</button></details>
+                </form>
+            </div></article></div></div>
+        </t>
+    </template>
+    <template id="garage_portal_link" inherit_id="portal.portal_my_home" name="My Garage portal link">
+        <xpath expr="//div[hasclass('o_portal_docs')]" position="inside"><a t-if="website.fitment_enable_my_garage" href="/my/garage" class="list-group-item list-group-item-action p-3">My Garage — manage your saved vehicles</a></xpath>
+    </template>
+</odoo>
