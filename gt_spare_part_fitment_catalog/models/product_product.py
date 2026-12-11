@@ -13,6 +13,13 @@ class ProductProduct(models.Model):
         for rec in self:
             rec.fitment_search_sku = normalize(rec.default_code)
             rec.fitment_search_barcode = normalize(rec.barcode)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        keys = {'fitment_search_sku', 'fitment_search_barcode'}
+        if any(keys & vals.keys() for vals in vals_list) or any('default_'+key in self.env.context for key in keys):
+            raise ValidationError(_('Normalized search keys are derived from the standard SKU and barcode.'))
+        return super().create(vals_list)
     fitment_profile_ids = fields.One2many('gt.fitment.part.profile', 'product_id', groups=PREFIX+'group_user')
     fitment_profile_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
     fitment_mapping_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
@@ -57,6 +64,8 @@ class ProductProduct(models.Model):
         self.env['gt.fitment.part.profile'].check_access('read')
         return {'type': 'ir.actions.act_window', 'name': _('Company Fitment Profiles'), 'res_model': 'gt.fitment.part.profile', 'view_mode': 'list,form', 'domain': [('product_id', '=', self.id), ('company_id', '=', self.env.company.id)], 'context': {'default_product_id': self.id, 'default_company_id': self.env.company.id}}
     def write(self, vals):
+        if {'fitment_search_sku', 'fitment_search_barcode'} & vals.keys():
+            raise ValidationError(_('Normalized search keys cannot be assigned directly.'))
         if 'company_id' in vals and vals['company_id']:
             self.check_access('write')
             for template_id in sorted(self.product_tmpl_id.ids):
