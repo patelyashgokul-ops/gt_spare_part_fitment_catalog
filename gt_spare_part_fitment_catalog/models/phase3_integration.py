@@ -55,6 +55,8 @@ class PrivateFiles(models.Model):
                         parent._authorize()
                         raise AccessError(_('Original import files are immutable. Upload a new batch.'))
                     parent._authorize()
+                    if values.get('res_model', record.res_model) != record.res_model or values.get('res_id', record.res_id) != record.res_id or values.get('company_id', record.company_id.id) != record.company_id.id:
+                        raise AccessError(_('Exception evidence cannot be reassigned to another parent or company.'))
                     if parent.state != 'requested':
                         raise AccessError(_('Reviewed exception evidence is immutable.'))
 

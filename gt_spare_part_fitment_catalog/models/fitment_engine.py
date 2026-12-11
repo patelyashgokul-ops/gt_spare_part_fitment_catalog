@@ -66,7 +66,7 @@ class FitmentEngine(models.AbstractModel):
         if not mapping.profile_id.active or not mapping.product_id.active or not mapping.vehicle_type_id.active:
             raise ValidationError(_('Mapping parents must be active.'))
         if mapping.scope_type == 'exact':
-            _, reason = self._resolve_selection({'company_id': mapping.company_id.id,
+            resolved_selection, reason = self._resolve_selection({'company_id': mapping.company_id.id,
                                                 'vehicle_config_id': mapping.vehicle_config_id.id,
                                                 'manufacturing_year': mapping.year_from})
             if reason:

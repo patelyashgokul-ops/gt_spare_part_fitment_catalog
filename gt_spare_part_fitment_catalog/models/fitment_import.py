@@ -10,6 +10,7 @@ from psycopg2 import errors
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError, UserError
+from odoo.tools.binary import BinaryBytes
 from .catalog_base import PREFIX, normalize
 from .vehicle_config import QUALIFIERS
 
@@ -378,7 +379,7 @@ class ImportBatch(models.Model):
         writer.writerow(['row_number', 'original_values', 'error_code', 'error_message', 'suggested_correction'])
         for line in self.line_ids.filtered(lambda r: r.validation_state == 'error'):
             writer.writerow([line.row_number, safe_cell(json.dumps(line.original_row_data)), safe_cell(line.error_code), safe_cell(line.error_message), 'Correct the row and upload a new CSV.'])
-        self._save({'report_file': base64.b64encode(output.getvalue().encode()), 'report_name': 'import-errors.csv'})
+        self._save({'report_file': BinaryBytes(output.getvalue().encode()), 'report_name': 'import-errors.csv'})
         return {'type': 'ir.actions.act_url', 'url': '/web/content/gt.fitment.import.batch/%s/report_file/import-errors.csv?download=true' % self.id, 'target': 'self'}
 
     def action_records(self):
@@ -464,7 +465,7 @@ class ImportWizard(models.TransientModel):
         writer.writerow(HEADERS[self.import_type])
         example = {'vehicle_type_code': 'DEMO-CAR', 'vehicle_type_name': 'Fictitious Car', 'make_code': 'DEMO', 'make_name': 'Fictitious Make', 'model_code': 'DEMO-M', 'model_name': 'Fictitious Model', 'configuration_code': 'DEMO-C', 'configuration_name': 'Fictitious Configuration', 'engine_code': 'FICTION-E1', 'year_from': '2010', 'year_to': '2020', 'product_sku': 'FICTION-EXISTING-SKU', 'vehicle_configuration_code': 'DEMO-C', 'scope_type': 'exact', 'applicability': 'compatible', 'source_type': 'other', 'source_reference': 'FICTITIOUS EXAMPLE ONLY - replace with reviewed evidence', 'source_date': '2026-01-01', 'reference_type': 'oem', 'reference_number': 'FICTION-REF-001', 'notes': 'Fictitious example; no real compatibility claim.'}
         writer.writerow([example.get(k, '') for k in HEADERS[self.import_type]])
-        self.write({'template_file': base64.b64encode(output.getvalue().encode()), 'template_name': self.import_type + '-template.csv'})
+        self.write({'template_file': BinaryBytes(output.getvalue().encode()), 'template_name': self.import_type + '-template.csv'})
         return {'type': 'ir.actions.act_url', 'url': '/web/content/gt.fitment.import.wizard/%s/template_file/%s?download=true' % (self.id, self.template_name), 'target': 'self'}
 
     def action_preview(self):

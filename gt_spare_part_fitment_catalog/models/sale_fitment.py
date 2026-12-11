@@ -117,7 +117,7 @@ class SaleOrder(models.Model):
         for order in self:
             selection = order._fitment_selection()
             if any(selection[k] for k in selection if k != 'company_id'):
-                _, reason = self.env['gt.fitment.engine']._resolve_selection(selection)
+                resolved_selection, reason = self.env['gt.fitment.engine']._resolve_selection(selection)
                 if reason in ('INACTIVE_CONFIGURATION', 'YEAR_OUTSIDE_RANGE'):
                     raise ValidationError(_('Invalid vehicle selection: %s', reason))
 
@@ -163,7 +163,7 @@ class SaleOrder(models.Model):
 
     def _fitment_managed(self):
         self.ensure_one()
-        return bool(self.fitment_snapshot_ids or self.fitment_vehicle_config_id or self.env['gt.fitment.part.profile'].with_context(active_test=False).search_count([('company_id', '=', self.company_id.id), ('product_id', 'in', self.order_line.product_id.ids)]))
+        return bool(self.fitment_snapshot_ids or self.fitment_vehicle_config_id or self.env['gt.fitment.part.profile'].with_context(active_test=False).search_count([('company_id', '=', self.company_id.id), ('product_id', 'in', self.order_line.product_id.ids), ('fitment_required', '=', True)]))
 
     def _invalidate_fitment_exceptions(self, reason, lines=None):
         domain = [('order_id', 'in', self.ids), ('state', 'in', ['requested', 'approved'])]
@@ -272,7 +272,7 @@ class SaleOrderLine(models.Model):
                 raise AccessError(_('Fitment decisions are server generated.'))
             order = self.env['sale.order'].browse(effective.get('order_id'))
             product = self.env['product.product'].browse(effective.get('product_id'))
-            managed_product = product and self.env['gt.fitment.part.profile'].with_context(active_test=False).search_count([('product_id', '=', product.id), ('company_id', '=', order.company_id.id)])
+            managed_product = product and self.env['gt.fitment.part.profile'].with_context(active_test=False).search_count([('product_id', '=', product.id), ('company_id', '=', order.company_id.id), ('fitment_required', '=', True)])
             if order.state == 'sale' and (order._fitment_managed() or managed_product) and product and not effective.get('display_type'):
                 raise UserError(_('Add fitment products through a new quotation and fresh confirmation.'))
         lines = super().create(vals_list)
@@ -286,7 +286,7 @@ class SaleOrderLine(models.Model):
             orders = self.order_id | self.env['sale.order'].browse(vals.get('order_id'))
             orders._fitment_lock()
             new_product = self.env['product.product'].browse(vals.get('product_id'))
-            new_managed = new_product and self.env['gt.fitment.part.profile'].with_context(active_test=False).search_count([('product_id', '=', new_product.id), ('company_id', 'in', orders.company_id.ids)])
+            new_managed = new_product and self.env['gt.fitment.part.profile'].with_context(active_test=False).search_count([('product_id', '=', new_product.id), ('company_id', 'in', orders.company_id.ids), ('fitment_required', '=', True)])
             if any(o.state == 'sale' and (o._fitment_managed() or new_managed) for o in orders):
                 raise UserError(_('Fitment-relevant line amendments require cancellation/correction and fresh confirmation.'))
             orders._invalidate_fitment_exceptions('Product, quantity, UoM or order line changed.', self)
@@ -359,11 +359,14 @@ class FitmentException(models.Model):
         if {'approval_reason', 'rejection_reason'} & vals.keys():
             self._authorize(manager=True)
         result = super().write(vals)
+        self._check_evidence()
+        return result
+
+    def _check_evidence(self):
         for rec in self:
             rec.evidence_attachment_ids.check_access('read')
             if any(a.res_model != rec._name or a.res_id != rec.id or a.company_id != rec.company_id or a.public or a.access_token for a in rec.evidence_attachment_ids):
                 raise ValidationError(_('Evidence must be private and attached to this exception and company.'))
-        return result
 
     def unlink(self):
         raise AccessError(_('Exception history cannot be deleted.'))
@@ -402,7 +405,7 @@ class FitmentException(models.Model):
         decision = order._fitment_decisions().get(line.id)
         if order.state not in ('draft', 'sent') or not policy['enabled'] or policy['unknown'] != 'exception' or not decision or not decision['fitment_required'] or decision['state'] != 'unknown' or decision['reason_code'] not in ELIGIBLE:
             raise UserError(_('Only missing-evidence unknown fitment on an editable quotation under the exception policy is eligible.'))
-        _, invalid = self.env['gt.fitment.engine']._resolve_selection(order._fitment_selection())
+        resolved_selection, invalid = self.env['gt.fitment.engine']._resolve_selection(order._fitment_selection())
         if invalid:
             raise UserError(_('Select a valid exact vehicle and manufacturing year first.'))
         return decision
@@ -448,6 +451,7 @@ class FitmentException(models.Model):
         if digest(self._context_snapshot(self.order_line_id, decision)) != self.approval_fingerprint:
             raise UserError(_('The request context changed. Request fresh approval.'))
         self.evidence_attachment_ids.check_access('read')
+        self._check_evidence()
         self._save({'state': 'approved', 'approved_by_id': self.env.uid, 'approved_at': fields.Datetime.now()})
         self.activity_ids.unlink()
         return True
@@ -478,6 +482,7 @@ class FitmentException(models.Model):
             return False
         try:
             line.order_id.with_user(reviewer).check_access('write')
+            self._check_evidence()
         except AccessError:
             return False
         return digest(self._context_snapshot(line, decision)) == self.approval_fingerprint
