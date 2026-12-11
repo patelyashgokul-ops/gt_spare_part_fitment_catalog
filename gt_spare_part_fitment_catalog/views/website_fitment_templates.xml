@@ -84,6 +84,19 @@
         </main></t>
     </template>
     <template id="fitment_error" name="Vehicle assistance"><t t-call="website.layout"><main class="container py-5"><h1 class="h3">Vehicle compatibility needs attention</h1><p role="alert" t-out="message"/><a href="/shop/cart" class="btn btn-primary">Review cart</a><a href="/contactus" class="btn btn-link">Contact seller</a></main></t></template>
+    <template id="cart_recovery_choice" name="Choose a cart vehicle context">
+        <t t-call="website.layout"><main class="container py-5">
+            <h1 class="h3">These carts use different vehicles</h1>
+            <p>Choose which cart to use. Both carts and their products are retained. Products will not be merged between different vehicle selections.</p>
+            <form action="/fitment/cart/recover" method="post">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="order_id" t-att-value="recovered_order_id"/>
+                <input type="hidden" name="access_token" t-att-value="recovered_token"/>
+                <button name="choice" value="keep" class="btn btn-primary">Keep current cart</button>
+                <button name="choice" value="recover" class="btn btn-outline-primary">Use saved cart</button>
+            </form>
+        </main></t>
+    </template>
     <template id="garage" name="My Garage">
         <t t-call="portal.portal_layout"><t t-set="breadcrumbs_searchbar" t-value="True"/>
             <h1 class="h3">My Garage</h1><p>Save an exact vehicle for future purchases. Your saved vehicles belong only to your account on this website.</p>
