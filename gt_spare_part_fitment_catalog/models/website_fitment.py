@@ -2,6 +2,7 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from odoo.fields import Domain
+from odoo.tools import SQL
 from .catalog_base import normalize
 from .vehicle_config import QUALIFIERS
 
@@ -124,7 +125,15 @@ class PublicService(models.AbstractModel):
         profiles = self._engine()._profile_state_domain(resolved, 'compatible')
         # SQL subquery: no materialized all-product list and no filtering after pagination.
         query = self.env['gt.fitment.part.profile'].sudo()._search(profiles)
-        return Domain('product_variant_ids', 'any', Domain('id', 'in', query.select(query.table.product_id)))
+        return self._product_domain_from_profiles(query)
+
+    def _product_domain_from_profiles(self, query):
+        # Without this boundary PostgreSQL can inline the private profile query
+        # into a correlated variant search and reevaluate it for every template.
+        # Resolve the set once, then retain normal visitor variant access rules.
+        product_ids = SQL('WITH gt_fitment_public_products(product_id) AS MATERIALIZED (%s) '
+                         'SELECT product_id FROM gt_fitment_public_products', query.select(query.table.product_id))
+        return Domain('product_variant_ids', 'any', Domain('id', 'in', product_ids))
 
     def _reference_domain(self, term, partial=True):
         term = normalize(term)
@@ -136,7 +145,7 @@ class PublicService(models.AbstractModel):
                           Domain('normalized_reference', 'ilike' if partial else '=', pattern if partial else term)])
         query = self.env['gt.fitment.reference'].sudo()._search(refs)
         profiles = self.env['gt.fitment.part.profile'].sudo()._search(Domain('reference_ids', 'in', query))
-        return Domain('product_variant_ids', 'any', Domain('id', 'in', profiles.select(profiles.table.product_id)))
+        return self._product_domain_from_profiles(profiles)
 
 
 class Reference(models.Model):

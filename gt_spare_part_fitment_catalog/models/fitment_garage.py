@@ -47,6 +47,12 @@ class Garage(models.Model):
             domain = Domain(domain) & Domain('website_id', '=', website.id) & Domain('company_id', '=', website.company_id.id)
         return super()._search(domain, *args, **kwargs)
 
+    def _read_format(self, fnames, load='_classic_read'):
+        # Odoo can satisfy read() from cache without invoking fetch access checks.
+        # Recheck the trusted website even for an already-cached own record.
+        self.check_access('read')
+        return super()._read_format(fnames, load=load)
+
     @api.depends('vehicle_config_id', 'vehicle_config_id.active', 'vehicle_config_id.year_from',
                  'vehicle_config_id.year_to', 'vehicle_config_id.model_id.active',
                  'vehicle_config_id.make_id.active', 'vehicle_config_id.vehicle_type_id.active',
