@@ -39,13 +39,15 @@ class FitmentWorkflow(models.Model):
                     product=self.product_id.display_name, sku=self.product_id.default_code,
                     company_id=self.company_id.id, vehicle_config_id=c.id,
                     vehicle=c.display_name, make=c.make_id.name, model=c.model_id.name,
-                    engine_code=c.engine_code, generation=c.generation, market=c.market_code,
+                    engine_code=c.engine_code, engine_description=c.engine_description,
+                    generation=c.generation, market=c.market_code, fuel_type=c.fuel_type,
+                    body_type=c.body_type, transmission=c.transmission,
                     scope=self.scope_type, vehicle_type=self.vehicle_type_id.name,
                     year_from=self.year_from, year_to=self.year_to,
                     applicability=self.applicability, state=self.verification_state,
                     active=self.active, revision=self.revision_number,
                     revision_of_id=self.revision_of_id.id, source_type=self.source_type,
-                    source_reference=self.source_reference,
+                    source_reference=self.source_reference, source_date=str(self.source_date),
                     attachment_ids=self.evidence_attachment_ids.ids,
                     verified_by_id=self.verified_by_id.id, verified_at=str(self.verified_at))
 
@@ -139,9 +141,13 @@ class FitmentWorkflow(models.Model):
                   for k in ('company_id', 'profile_id', 'vehicle_config_id', 'vehicle_type_id',
                             'scope_type', 'year_from', 'year_to', 'applicability', 'source_type',
                             'source_reference', 'source_date', 'notes')}
-        values.update(revision_of_id=self.id, revision_number=self.revision_number+1)
+        values.update(revision_of_id=self.id, revision_number=self.revision_number+1,
+                      verification_state='draft', active=True, verified_by_id=False,
+                      verified_at=False, rejected_by_id=False, rejected_at=False,
+                      superseded_by_id=False)
         from .fitment_mapping import FitmentMapping
-        revision = super(FitmentMapping, self).create([values])
+        clean = self.with_context({k:v for k,v in self.env.context.items() if not k.startswith('default_')})
+        revision = super(FitmentMapping, clean).create([values])
         revision._history('revision_created')
         return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': revision.id, 'view_mode': 'form'}
 
@@ -195,4 +201,4 @@ class FitmentWorkflow(models.Model):
         user = self.env['res.users'].browse(act_values.get('user_id') or self.env.uid)
         if not user.active or not user.has_group(PREFIX+'group_manager') or any(rec.company_id not in user.company_ids for rec in self):
             raise AccessError(_('Fitment review activities require a manager authorized for the record company.'))
-        return super().activity_schedule(act_type_xmlid, date_deadline, summary, note, activity_user_id_fname, **act_values)
+        return super(FitmentWorkflow, self.with_context(mail_activity_quick_update=True)).activity_schedule(act_type_xmlid, date_deadline, summary, note, activity_user_id_fname, **act_values)

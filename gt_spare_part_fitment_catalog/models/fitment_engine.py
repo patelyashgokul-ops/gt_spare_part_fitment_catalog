@@ -171,9 +171,9 @@ class FitmentEngine(models.AbstractModel):
         op = 'ilike' if partial else '=ilike'
         # Escape LIKE metacharacters so exact search remains literal.
         pattern = term.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
-        refs = Domain('company_id', '=', company_id) & Domain('active', '=', True) & Domain('profile_id.active', '=', True) & Domain('normalized_reference', op, pattern)
+        refs = Domain('company_id', '=', company_id) & Domain('active', '=', True) & Domain('profile_id.active', '=', True) & Domain('normalized_reference', 'ilike' if partial else '=', pattern if partial else term)
         domain = Domain('active', '=', True) & Domain('company_id', 'in', [False, company_id]) & (
-            Domain('default_code', op, pattern) | Domain('barcode', op, pattern) |
+            Domain('fitment_search_sku', 'ilike' if partial else '=', pattern if partial else term) | Domain('fitment_search_barcode', 'ilike' if partial else '=', pattern if partial else term) |
             Domain('fitment_profile_ids.reference_ids', 'any', refs) | Domain('name', op, pattern))
         if category_id:
             domain &= Domain('categ_id', 'child_of', category_id)

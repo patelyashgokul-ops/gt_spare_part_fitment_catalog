@@ -1,8 +1,16 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
-from .catalog_base import PREFIX
+from .catalog_base import PREFIX, normalize
 class ProductProduct(models.Model):
     _inherit = 'product.product'
+    fitment_search_sku = fields.Char(compute='_compute_fitment_search_keys', store=True, index=True)
+    fitment_search_barcode = fields.Char(compute='_compute_fitment_search_keys', store=True, index=True)
+
+    @api.depends('default_code', 'barcode')
+    def _compute_fitment_search_keys(self):
+        for rec in self:
+            rec.fitment_search_sku = normalize(rec.default_code)
+            rec.fitment_search_barcode = normalize(rec.barcode)
     fitment_profile_ids = fields.One2many('gt.fitment.part.profile', 'product_id', groups=PREFIX+'group_user')
     fitment_profile_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
     fitment_mapping_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')

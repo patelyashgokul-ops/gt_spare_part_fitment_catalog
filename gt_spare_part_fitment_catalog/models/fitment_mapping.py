@@ -3,7 +3,7 @@ from odoo.exceptions import ValidationError, AccessError
 class FitmentMapping(models.Model):
     _name = 'gt.fitment.mapping'
     _inherit = ['gt.fitment.catalog.base', 'mail.activity.mixin']
-    _description = 'Draft Fitment Evidence'
+    _description = 'Fitment Applicability Evidence'
     _rec_name = 'profile_id'
     profile_id = fields.Many2one('gt.fitment.part.profile', required=True, check_company=True, index=True, ondelete='restrict', domain="[('company_id', '=', company_id), ('active', '=', True)]")
     product_id = fields.Many2one(related='profile_id.product_id')
@@ -14,11 +14,12 @@ class FitmentMapping(models.Model):
     year_to = fields.Integer(required=True)
     applicability = fields.Selection([('compatible', 'Compatible'), ('incompatible', 'Incompatible')], default='compatible', required=True)
     verification_state = fields.Selection([('draft', 'Draft'), ('verified', 'Verified'), ('rejected', 'Rejected')], default='draft', required=True, readonly=True, copy=False, index=True)
-    source_type = fields.Selection([('manufacturer', 'Manufacturer document'), ('supplier', 'Supplier document'), ('inspection', 'Physical inspection'), ('other', 'Other')], required=True)
-    source_reference = fields.Char(help='Evidence required before future verification can be implemented.')
+    source_type = fields.Selection([('manufacturer', 'Manufacturer document'), ('supplier', 'Supplier document'), ('technical', 'Technical document'), ('database', 'Authorized compatibility database'), ('inspection', 'Documented physical test'), ('other', 'Other documented source')], required=True)
+    source_reference = fields.Char(help='A documented source supporting the entire declared scope. A part number alone is insufficient.')
     source_date = fields.Date()
     notes = fields.Text()
     _years = models.Constraint('CHECK(year_from >= 1886 AND year_to <= 2100 AND year_from <= year_to)', 'Invalid inclusive mapping years.')
+    _verified_lookup = models.Index("(company_id, vehicle_type_id, vehicle_config_id, year_from, year_to, profile_id) WHERE active AND verification_state = 'verified'")
     _exact_unique = models.UniqueIndex("(profile_id, vehicle_config_id, year_from, year_to, applicability) WHERE scope_type = 'exact' AND revision_of_id IS NULL", 'Duplicate exact mapping, including archived evidence.')
     _universal_unique = models.UniqueIndex("(profile_id, vehicle_type_id, year_from, year_to, applicability) WHERE scope_type = 'universal' AND revision_of_id IS NULL", 'Duplicate universal mapping, including archived evidence.')
     @api.model_create_multi
@@ -56,5 +57,5 @@ class FitmentMapping(models.Model):
                 vehicle = rec.vehicle_config_id
                 if not vehicle or rec.vehicle_type_id != vehicle.vehicle_type_id or rec.year_from < vehicle.year_from or rec.year_to > vehicle.year_to:
                     raise ValidationError(_('Exact mappings require the matching vehicle type and years within its configuration.'))
-            elif rec.vehicle_config_id or rec.applicability != 'compatible':
-                raise ValidationError(_('Universal scope requires a vehicle type, no exact configuration, and compatible applicability.'))
+            elif rec.vehicle_config_id:
+                raise ValidationError(_('Universal scope requires a vehicle type and no exact configuration.'))

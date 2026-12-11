@@ -7,7 +7,7 @@ class PartProfile(models.Model):
     _rec_name = 'product_id'
     product_id = fields.Many2one('product.product', required=True, index=True, check_company=True, ondelete='restrict')
     product_tmpl_id = fields.Many2one(related='product_id.product_tmpl_id')
-    fitment_required = fields.Boolean(default=False, help='Reserved for Phase 3. No sales guard is active in Phase 1.')
+    fitment_required = fields.Boolean(default=False, help='Whether vehicle validation is required. Known negative evidence always remains incompatible. Sales enforcement is deferred to Phase 3.')
     catalog_notes = fields.Text()
     mapping_ids = fields.One2many('gt.fitment.mapping', 'profile_id')
     reference_ids = fields.One2many('gt.fitment.reference', 'profile_id')
