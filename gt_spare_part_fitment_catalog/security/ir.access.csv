@@ -1,0 +1,22 @@
+id,name,model_id,group_id/id,operation,domain
+company_vehicle_type,Vehicle Types company isolation,gt.fitment.vehicle.type,,crud,"[('company_id', 'in', company_ids)]"
+user_vehicle_type,Vehicle Types read,gt.fitment.vehicle.type,group_user,r,
+editor_vehicle_type,Vehicle Types maintain,gt.fitment.vehicle.type,group_editor,cru,
+company_vehicle_make,Makes company isolation,gt.fitment.vehicle.make,,crud,"[('company_id', 'in', company_ids)]"
+user_vehicle_make,Makes read,gt.fitment.vehicle.make,group_user,r,
+editor_vehicle_make,Makes maintain,gt.fitment.vehicle.make,group_editor,cru,
+company_vehicle_model,Models company isolation,gt.fitment.vehicle.model,,crud,"[('company_id', 'in', company_ids)]"
+user_vehicle_model,Models read,gt.fitment.vehicle.model,group_user,r,
+editor_vehicle_model,Models maintain,gt.fitment.vehicle.model,group_editor,cru,
+company_vehicle_config,Configurations company isolation,gt.fitment.vehicle.config,,crud,"[('company_id', 'in', company_ids)]"
+user_vehicle_config,Configurations read,gt.fitment.vehicle.config,group_user,r,
+editor_vehicle_config,Configurations maintain,gt.fitment.vehicle.config,group_editor,cru,
+company_part_profile,Fitment Profiles company isolation,gt.fitment.part.profile,,crud,"[('company_id', 'in', company_ids)]"
+user_part_profile,Fitment Profiles read,gt.fitment.part.profile,group_user,r,
+editor_part_profile,Fitment Profiles maintain,gt.fitment.part.profile,group_editor,cru,
+company_fitment_mapping,Fitment Mappings company isolation,gt.fitment.mapping,,crud,"[('company_id', 'in', company_ids)]"
+user_fitment_mapping,Fitment Mappings read,gt.fitment.mapping,group_user,r,"[('verification_state', '=', 'verified')]"
+editor_fitment_mapping,Fitment Mappings maintain,gt.fitment.mapping,group_editor,cru,
+company_part_reference,Part References company isolation,gt.fitment.reference,,crud,"[('company_id', 'in', company_ids)]"
+user_part_reference,Part References read,gt.fitment.reference,group_user,r,"[('id', '=', 0)]"
+editor_part_reference,Part References maintain,gt.fitment.reference,group_editor,cru,
