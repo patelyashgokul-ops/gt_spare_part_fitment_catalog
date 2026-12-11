@@ -1,4 +1,4 @@
-from odoo import fields, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 from .catalog_base import PREFIX
 class ProductProduct(models.Model):
@@ -6,6 +6,7 @@ class ProductProduct(models.Model):
     fitment_profile_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
     fitment_mapping_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
     fitment_reference_count = fields.Integer(compute='_compute_fitment_counts', compute_sudo=False, groups=PREFIX+'group_user')
+    @api.depends_context('uid', 'company')
     def _compute_fitment_counts(self):
         for model, field in [('gt.fitment.part.profile', 'fitment_profile_count'), ('gt.fitment.mapping', 'fitment_mapping_count'), ('gt.fitment.reference', 'fitment_reference_count')]:
             counts = dict(self.env[model]._read_group([('product_id', 'in', self.ids), ('company_id', '=', self.env.company.id)], ['product_id'], ['__count']))

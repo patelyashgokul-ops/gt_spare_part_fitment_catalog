@@ -1,9 +1,10 @@
-from odoo import fields, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 from .catalog_base import PREFIX
 class ProductTemplate(models.Model):
     _inherit = 'product.template'
     fitment_profile_count = fields.Integer(compute='_compute_fitment_summary', compute_sudo=False, groups=PREFIX+'group_user')
+    @api.depends_context('uid', 'company')
     def _compute_fitment_summary(self):
         counts = dict(self.env['gt.fitment.part.profile']._read_group([('product_id.product_tmpl_id', 'in', self.ids), ('company_id', '=', self.env.company.id)], ['product_id'], ['__count']))
         totals = {}
