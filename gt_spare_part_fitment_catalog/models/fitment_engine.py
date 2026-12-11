@@ -94,7 +94,12 @@ class FitmentEngine(models.AbstractModel):
 
     def _evaluate_batch(self, products, selection):
         s, invalid = self._resolve_selection(selection)
+        # Service authorization belongs to the service caller, even if an
+        # internal consumer passed recordsets originating in another environment.
+        products = self.env['product.product'].browse(products.ids)
         products.check_access('read')
+        if len(products.exists()) != len(products):
+            raise ValidationError(_('Choose existing product variants.'))
         if any(p.company_id and p.company_id.id != s['company_id'] for p in products):
             raise AccessError(_('Product is outside the selected company.'))
         profiles = self.env['gt.fitment.part.profile'].search([
@@ -184,6 +189,7 @@ class FitmentEngine(models.AbstractModel):
                  'message':'Reference discovery does not establish vehicle compatibility.'} for p in products]
 
     def _evidence(self, mapping):
+        mapping = self.env['gt.fitment.mapping'].browse(mapping.ids)
         mapping.check_access('read')
         if not self.env.su and not self.env.user.has_group(PREFIX+'group_editor'):
             raise AccessError(_('Evidence is restricted to catalog reviewers.'))
