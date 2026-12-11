@@ -6,6 +6,17 @@ from .catalog_base import PREFIX
 class FitmentAttachment(models.Model):
     _inherit = 'ir.attachment'
 
+    def _lock_fitment_mappings(self, targets=()):
+        ids = set(targets)
+        ids.update(rec.res_id for rec in self if rec.res_model == 'gt.fitment.mapping' and rec.res_id)
+        mappings = self.env['gt.fitment.mapping'].browse(sorted(ids)).exists()
+        mappings.check_access('write')
+        mappings._serialize(mappings.company_id.ids)
+        mappings.invalidate_recordset()
+        self.invalidate_recordset()
+        if any(m.verification_state != 'draft' for m in mappings):
+            raise AccessError(_('Historical fitment evidence cannot be altered or reassigned.'))
+
     def _check_fitment_evidence(self, vals=None):
         vals = vals or {}
         for rec in self:
@@ -27,11 +38,17 @@ class FitmentAttachment(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        vals_list = [self._add_missing_default_values(dict(vals)) for vals in vals_list]
+        targets = [v['res_id'] for v in vals_list if v.get('res_model') == 'gt.fitment.mapping' and v.get('res_id')]
+        if targets:
+            self._lock_fitment_mappings(targets)
         records = super().create(vals_list)
         records._check_fitment_evidence()
         return records
 
     def write(self, vals):
+        targets = [vals['res_id']] if vals.get('res_model') == 'gt.fitment.mapping' and vals.get('res_id') else []
+        self._lock_fitment_mappings(targets)
         self._check_fitment_evidence(vals)
         if any(r.res_model == 'gt.fitment.mapping' and self.env['gt.fitment.mapping'].browse(r.res_id).verification_state != 'draft' for r in self):
             raise AccessError(_('Historical fitment evidence cannot be altered or reassigned.'))
