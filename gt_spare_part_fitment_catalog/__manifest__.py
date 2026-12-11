@@ -7,7 +7,7 @@
  'currency': 'USD',
  'support': 'patelyash.gokul@gmail.com',
  'live_test_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Spare-Part%20Fitment%20Catalog',
- 'depends': ['product'],
+ 'depends': ['product', 'mail'],
  'data': ['security/fitment_security.xml',
           'security/ir.access.csv',
           'views/vehicle_type_views.xml',
@@ -19,7 +19,8 @@
           'views/part_reference_views.xml',
           'views/product_views.xml',
           'views/res_config_settings_views.xml',
-          'views/fitment_menus.xml'],
+          'views/fitment_menus.xml',
+          'views/phase2_views.xml'],
  'installable': True,
  'application': True,
  'auto_install': False}

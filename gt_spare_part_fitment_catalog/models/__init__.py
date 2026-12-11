@@ -10,3 +10,8 @@ from . import res_company
 from . import res_config_settings
 from . import product_product
 from . import product_template
+from . import fitment_history
+from . import fitment_workflow
+from . import fitment_engine
+from . import fitment_finder
+from . import fitment_attachment

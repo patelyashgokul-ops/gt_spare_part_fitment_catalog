@@ -34,6 +34,9 @@ class FitmentMapping(models.Model):
     def write(self, vals):
         if self._metadata_fields() & vals.keys() or 'verification_state' in vals:
             raise AccessError(_('Use authorized workflow actions.'))
+        if vals.keys() == {'retirement_reason'}:
+            self._manager()
+            return super().write(vals)
         if any(r.verification_state != 'draft' for r in self):
             raise AccessError(_('Historical mappings cannot be overwritten. Create a revision.'))
         return super().write(vals)
