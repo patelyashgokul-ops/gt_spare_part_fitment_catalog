@@ -18,6 +18,15 @@
     <field name="privilege_id" ref="privilege_fitment"/>
     <field name="implied_ids" eval="[(4, ref('group_editor'))]"/>
   </record>
+  <record id="sales_team.group_sale_salesman" model="res.groups">
+    <field name="implied_ids" eval="[(4, ref('group_user'))]"/>
+  </record>
+  <record id="rule_phase3_files" model="ir.access">
+    <field name="name">Private import and exception files</field>
+    <field name="model_id" ref="base.model_ir_attachment"/>
+    <field name="operation">crud</field>
+    <field name="domain">['|', ('res_model', 'not in', ['gt.fitment.import.batch', 'gt.fitment.exception']), ('company_id', 'in', company_ids)] if user.has_group('gt_spare_part_fitment_catalog.group_editor') else ([('res_model', '!=', 'gt.fitment.import.batch'), '|', ('res_model', '!=', 'gt.fitment.exception'), ('company_id', 'in', company_ids)] if user.has_group('sales_team.group_sale_salesman') else [('res_model', 'not in', ['gt.fitment.import.batch', 'gt.fitment.exception'])])</field>
+  </record>
   <record id="rule_private_fitment_attachments" model="ir.access">
     <field name="name">Private fitment evidence reviewers</field>
     <field name="model_id" ref="base.model_ir_attachment"/>

@@ -86,11 +86,28 @@ class CatalogBase(models.AbstractModel):
             if key in vals:
                 vals[key] = (vals[key] or '').strip()
         result = super().write(vals)
+        if self._name in ('gt.fitment.mapping', 'gt.fitment.part.profile', 'gt.fitment.vehicle.config', 'gt.fitment.vehicle.model', 'gt.fitment.vehicle.make', 'gt.fitment.vehicle.type'):
+            self._invalidate_sales_context(self.company_id.ids, 'Relevant catalog configuration changed.')
         if 'active' in vals and not vals['active']:
             for model, field in self._child_links():
                 if self.env[model].with_context(active_test=False).search_count([(field, 'in', self.ids), ('active', '=', True)]):
                     raise ValidationError(_('Archive active dependent catalog records first.'))
         return result
+
+    def _invalidate_sales_context(self, companies, reason):
+        if 'gt.fitment.exception' not in self.env:
+            return
+        domain = [('company_id', 'in', companies), ('state', 'in', ['requested', 'approved'])]
+        if self and self._name in ('gt.fitment.mapping', 'gt.fitment.part.profile'):
+            domain.append(('product_id', 'in', self.product_id.ids))
+        elif self._name == 'gt.fitment.vehicle.config':
+            domain.append(('vehicle_config_id', 'in', self.ids))
+        elif self._name.startswith('gt.fitment.vehicle.'):
+            field = {'gt.fitment.vehicle.type': 'vehicle_type_id', 'gt.fitment.vehicle.make': 'make_id', 'gt.fitment.vehicle.model': 'model_id'}[self._name]
+            domain.append(('vehicle_config_id.' + field, 'in', self.ids))
+        for exception in self.env['gt.fitment.exception'].sudo().search(domain):
+            exception._save({'state': 'invalidated', 'invalidated_at': fields.Datetime.now(), 'invalidation_reason': reason})
+            exception.activity_ids.unlink()
 
     def _child_links(self):
         return []

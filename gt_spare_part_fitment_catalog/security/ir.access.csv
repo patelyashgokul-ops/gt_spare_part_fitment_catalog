@@ -27,3 +27,15 @@ user_finder,Private internal finder,gt.fitment.finder.wizard,group_user,crud,
 owner_finder,Finder ownership,gt.fitment.finder.wizard,,crud,"[('create_uid', '=', user.id), ('company_id', 'in', company_ids)]"
 user_result,Private finder result,gt.fitment.finder.result,group_user,crd,
 owner_result,Result ownership,gt.fitment.finder.result,,crud,"[('create_uid', '=', user.id), ('wizard_id.create_uid', '=', user.id), ('company_id', 'in', company_ids)]"
+company_import_batch,Import company isolation,gt.fitment.import.batch,,crud,"[('company_id', 'in', company_ids)]"
+editor_import_batch,Editor import batches,gt.fitment.import.batch,group_editor,cru,
+company_import_line,Import row company isolation,gt.fitment.import.line,,crud,"[('company_id', 'in', company_ids)]"
+editor_import_line,Editor import preview rows,gt.fitment.import.line,group_editor,crud,
+editor_import_wizard,Editor upload wizard,gt.fitment.import.wizard,group_editor,crud,
+owner_import_wizard,Private upload wizard,gt.fitment.import.wizard,,crud,"[('create_uid', '=', user.id), ('company_id', 'in', company_ids)]"
+company_exception,Exception company and sale access,gt.fitment.exception,,crud,"[('company_id', 'in', company_ids), ('order_id', 'access', 'read')]"
+sales_exception,Sales exception workflow,gt.fitment.exception,sales_team.group_sale_salesman,cru,
+manager_exception,Manager exception review,gt.fitment.exception,group_manager,ru,
+company_sale_snapshot,Snapshot company and sale access,gt.fitment.sale.snapshot,,crud,"[('company_id', 'in', company_ids), ('order_id', 'access', 'read')]"
+sales_snapshot,Sales confirmation history,gt.fitment.sale.snapshot,sales_team.group_sale_salesman,r,
+manager_snapshot,Manager confirmation history,gt.fitment.sale.snapshot,group_manager,r,

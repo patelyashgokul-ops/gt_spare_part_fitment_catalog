@@ -16,3 +16,6 @@ from . import fitment_engine
 from . import fitment_finder
 from . import fitment_attachment
 from . import fitment_activity
+from . import fitment_import
+from . import sale_fitment
+from . import phase3_integration
