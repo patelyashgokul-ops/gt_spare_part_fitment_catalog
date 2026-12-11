@@ -122,7 +122,7 @@ class PublicService(models.AbstractModel):
         profiles = self._engine()._profile_state_domain(resolved, 'compatible')
         # SQL subquery: no materialized all-product list and no filtering after pagination.
         query = self.env['gt.fitment.part.profile'].sudo()._search(profiles)
-        return Domain('product_variant_ids', 'any', Domain('fitment_profile_ids', 'in', query))
+        return Domain('product_variant_ids', 'any', Domain('id', 'in', query.select(query.table.product_id)))
 
     def _reference_domain(self, term, partial=True):
         term = normalize(term)
@@ -133,7 +133,8 @@ class PublicService(models.AbstractModel):
                             ('profile_id.active', '=', True), ('website_visible', '=', True)],
                           Domain('normalized_reference', 'ilike' if partial else '=', pattern if partial else term)])
         query = self.env['gt.fitment.reference'].sudo()._search(refs)
-        return Domain('product_variant_ids.fitment_profile_ids.reference_ids', 'in', query)
+        profiles = self.env['gt.fitment.part.profile'].sudo()._search(Domain('reference_ids', 'in', query))
+        return Domain('product_variant_ids', 'any', Domain('id', 'in', profiles.select(profiles.table.product_id)))
 
 
 class Reference(models.Model):
