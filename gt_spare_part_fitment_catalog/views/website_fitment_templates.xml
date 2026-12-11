@@ -109,7 +109,7 @@
                         <button t-if="vehicle.active" class="btn btn-outline-secondary" name="action" value="archive">Archive vehicle</button>
                         <button t-elif="vehicle.available" class="btn btn-outline-primary" name="action" value="restore">Restore vehicle</button>
                     </div>
-                    <details class="mt-3"><summary>Change vehicle details</summary><p>Choose the replacement vehicle in the finder, then enter its exact configuration and year.</p><label>Configuration ID<input type="number" min="1" name="config_id" class="form-control"/></label><label>Manufacturing year<input type="number" min="1886" max="2100" name="year" class="form-control"/></label><button name="action" value="save" class="btn btn-outline-primary">Update vehicle</button></details>
+                    <details class="mt-3"><summary>Change vehicle details</summary><p>Choose the replacement vehicle in the finder above, then apply it here.</p><button name="action" value="save" class="btn btn-outline-primary">Replace with selected vehicle</button></details>
                 </form>
             </div></article></div></div>
         </t>

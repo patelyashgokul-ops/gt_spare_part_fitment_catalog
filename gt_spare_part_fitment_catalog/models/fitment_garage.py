@@ -39,7 +39,13 @@ class Garage(models.Model):
 
     def _lock_owner(self):
         # A common row serializes inserts and default switches, including empty garages.
-        self.env.cr.execute('SELECT id FROM res_users WHERE id=%s FOR UPDATE', [self.env.uid])
+        self.env.cr.execute('UPDATE res_users SET write_date=write_date WHERE id=%s', [self.env.uid])
+
+    def _duplicate(self, website_id, config_id, year, exclude=None):
+        if self.search_count([('user_id', '=', self.env.uid), ('website_id', '=', website_id),
+                ('vehicle_config_id', '=', config_id), ('manufacturing_year', '=', year),
+                ('id', 'not in', exclude or [])]):
+            raise ValidationError(_('This vehicle is already saved in your garage.'))
 
     def _owner(self):
         self.check_access('write')
@@ -74,6 +80,8 @@ class Garage(models.Model):
                 raise AccessError(_('Garage website company does not match.'))
             vals.update(user_id=self.env.uid, company_id=website.company_id.id)
             website._fitment_service()._selection(vals.get('vehicle_config_id'), vals.get('manufacturing_year'))
+            if vals.get('active', True):
+                self._duplicate(website.id, vals.get('vehicle_config_id'), vals.get('manufacturing_year'))
             if vals.get('is_default'):
                 self.search([('user_id', '=', self.env.uid), ('website_id', '=', website.id), ('is_default', '=', True)]).write({'is_default': False})
             clean.append(vals)
@@ -86,6 +94,8 @@ class Garage(models.Model):
             raise AccessError(_('Garage ownership and website cannot be changed.'))
         vals = self._validate_values(vals)
         for rec in self:
+            if vals.get('active', rec.active):
+                self._duplicate(rec.website_id.id, vals.get('vehicle_config_id', rec.vehicle_config_id.id), vals.get('manufacturing_year', rec.manufacturing_year), rec.ids)
             if {'vehicle_config_id', 'manufacturing_year'} & vals.keys() or vals.get('active'):
                 rec.website_id._fitment_service()._selection(vals.get('vehicle_config_id', rec.vehicle_config_id.id), vals.get('manufacturing_year', rec.manufacturing_year))
             if vals.get('is_default'):

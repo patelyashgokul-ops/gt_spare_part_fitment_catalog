@@ -46,7 +46,8 @@ class SaleOrder(models.Model):
     def _cart_add(self, product_id, quantity=1.0, *, uom_id=None, **kwargs):
         if self.website_id:
             self._fitment_lock()
-            self._website_fitment_validate_product(self.env['product.product'].browse(product_id))
+            if quantity > 0:
+                self._website_fitment_validate_product(self.env['product.product'].browse(product_id))
         return super()._cart_add(product_id, quantity, uom_id=uom_id, **kwargs)
 
     def _cart_update_line_quantity(self, line_id, quantity, **kwargs):
@@ -88,8 +89,9 @@ class SaleOrder(models.Model):
     def _website_fitment_summary(self):
         self.ensure_one()
         service = self._website_fitment_service()
+        decisions = self.sudo()._fitment_decisions()
         return [{'name': line.product_id.display_name, 'message': service._message(result['state'])}
-                for line in self.order_line if (result := self.sudo()._fitment_decisions().get(line.id))]
+                for line in self.order_line if (result := decisions.get(line.id))]
 
 
 class PaymentTransaction(models.Model):
@@ -108,6 +110,7 @@ class PaymentTransaction(models.Model):
                     # Keep provider state truthful; an activity is an operational hold,
                     # and the existing confirmation guard prevents stock procurement.
                     summary = _('Paid order requires fitment review')
+                    order.sudo().message_post(body=_('Payment result retained. Order confirmation is on hold pending vehicle fitment review.'), subtype_xmlid='mail.mt_note')
                     managers = self.env['res.users'].sudo().search([
                         ('active', '=', True), ('company_ids', 'in', order.company_id.id),
                         ('group_ids', 'in', self.env.ref(PREFIX+'group_manager').id)])
