@@ -1,9 +1,15 @@
-<odoo><menuitem id="menu_root" name="Spare-Part Fitment" sequence="45" groups="group_user"/><menuitem id="menu_vehicles" name="Vehicles" parent="menu_root" sequence="10"/><menuitem id="menu_parts" name="Spare Parts" parent="menu_root" sequence="20"/><menuitem id="menu_configuration" name="Configuration" parent="menu_root" sequence="30" groups="group_manager"/>
-<menuitem id="menu_vehicle_type" name="Vehicle Types" parent="menu_vehicles" action="action_vehicle_type" sequence="1"/>
-<menuitem id="menu_vehicle_make" name="Makes" parent="menu_vehicles" action="action_vehicle_make" sequence="2"/>
-<menuitem id="menu_vehicle_model" name="Models" parent="menu_vehicles" action="action_vehicle_model" sequence="3"/>
-<menuitem id="menu_vehicle_config" name="Configurations" parent="menu_vehicles" action="action_vehicle_config" sequence="4"/>
-<menuitem id="menu_part_profile" name="Fitment Profiles" parent="menu_parts" action="action_part_profile" sequence="5"/>
-<menuitem id="menu_fitment_mapping" name="Fitment Mappings" parent="menu_parts" action="action_fitment_mapping" sequence="6"/>
-<menuitem id="menu_part_reference" name="Part References" parent="menu_parts" action="action_part_reference" sequence="7"/>
-<menuitem id="menu_settings" name="Settings" parent="menu_configuration" action="action_settings" groups="group_manager"/></odoo>
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <menuitem id="menu_root" name="Spare-Part Fitment" sequence="45" groups="group_user"/>
+  <menuitem id="menu_vehicles" name="Vehicles" parent="menu_root" sequence="10"/>
+  <menuitem id="menu_parts" name="Spare Parts" parent="menu_root" sequence="20"/>
+  <menuitem id="menu_configuration" name="Configuration" parent="menu_root" sequence="30" groups="group_manager"/>
+  <menuitem id="menu_vehicle_type" name="Vehicle Types" parent="menu_vehicles" action="action_vehicle_type" sequence="1"/>
+  <menuitem id="menu_vehicle_make" name="Makes" parent="menu_vehicles" action="action_vehicle_make" sequence="2"/>
+  <menuitem id="menu_vehicle_model" name="Models" parent="menu_vehicles" action="action_vehicle_model" sequence="3"/>
+  <menuitem id="menu_vehicle_config" name="Configurations" parent="menu_vehicles" action="action_vehicle_config" sequence="4"/>
+  <menuitem id="menu_part_profile" name="Fitment Profiles" parent="menu_parts" action="action_part_profile" sequence="5"/>
+  <menuitem id="menu_fitment_mapping" name="Fitment Mappings" parent="menu_parts" action="action_fitment_mapping" sequence="6"/>
+  <menuitem id="menu_part_reference" name="Part References" parent="menu_parts" action="action_part_reference" sequence="7"/>
+  <menuitem id="menu_settings" name="Settings" parent="menu_configuration" action="action_settings" groups="group_manager"/>
+</odoo>
