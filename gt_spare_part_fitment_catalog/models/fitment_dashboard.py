@@ -238,6 +238,9 @@ class FitmentDashboard(models.AbstractModel):
                       manufacturers=self._coverage_rows(d, 'manufacturer')[f['offset']:f['offset']+20],
                       categories=self._coverage_rows(d, 'category')[f['offset']:f['offset']+20])
         if rights['editor']:
+            drafts = mappings.filtered(lambda m: m.active and m.verification_state == 'draft')
+            ages = [(fields.Datetime.now()-m.create_date).total_seconds()/86400 for m in drafts if m.create_date]
+            result['review_aging'] = [sum(low <= age < high for age in ages) for low, high in [(0,3),(3,8),(8,15),(15,31),(31,float('inf'))]]
             domain = self._events('gt.fitment.history', f, 'performed_at', start, end)
             result['history'] = dict(self.env['gt.fitment.history']._read_group(domain, ['event_type'], ['__count']))
             # Import date filters use their real event timestamp independently.
@@ -245,6 +248,7 @@ class FitmentDashboard(models.AbstractModel):
             result['imports'] = dict(batches._read_group(self._events(batches._name, f, 'uploaded_at', start, end), ['state'], ['__count']))
             applied = self._events(batches._name, f, 'applied_at', start, end, [('state', '=', 'applied')])
             result['imports_applied'] = batches._read_group(applied, [], ['__count', 'total_rows:sum', 'created_records_count:sum', 'skipped_rows:sum'])[0]
+            result['imports_validated'] = batches.search_count(self._events(batches._name, f, 'validated_at', start, end))
         if rights['sales']:
             domain = self._events('gt.fitment.sale.snapshot', f, 'confirmed_at', start, end)
             snapshots = self._bounded('gt.fitment.sale.snapshot', domain)
@@ -289,6 +293,10 @@ class FitmentDashboard(models.AbstractModel):
                 approved_in_period=len(exceptions.filtered(lambda e: e.approved_at and start <= e.approved_at < end)),
                 rejected_in_period=len(exceptions.filtered(lambda e: e.rejected_at and start <= e.rejected_at < end)),
                 invalidations=dict(Counter(e.invalidation_reason or _('Unclassified') for e in exceptions if e.invalidated_at and start <= e.invalidated_at < end)))
+            turnaround = [(e.approved_at-e.requested_at).total_seconds()/3600 for e in exceptions if e.approved_at and e.requested_at and start <= e.approved_at < end and e.approved_at >= e.requested_at]
+            result['exceptions']['approval_turnaround_hours'] = sum(turnaround)/len(turnaround) if turnaround else None
+            result['exceptions']['pending_by_requester'] = dict(Counter(e.requested_by_id.id for e in pending))
+            result['exceptions']['pending_by_category'] = dict(Counter(e.product_id.categ_id.id for e in pending))
             counts['exceptions'] = len(pending)
         if rights['payment']:
             holds = self._payment_holds(f)
@@ -415,6 +423,7 @@ class FitmentDashboard(models.AbstractModel):
         if len(mappings) > 10000:
             raise ValidationError(_('On-demand diagnostics are limited to 10,000 mappings. Select a category or manufacturer.'))
         issues = []
+        active_revisions = Counter(m.revision_of_id.id for m in mappings if m.active and m.verification_state == 'verified' and m.revision_of_id)
         for m in mappings:
             messages = []
             try:
@@ -434,6 +443,8 @@ class FitmentDashboard(models.AbstractModel):
                 messages.append(_('Inconsistent superseding revision chain.'))
             if m.revision_of_id and (m.revision_of_id.profile_id != m.profile_id or m.revision_of_id.company_id != m.company_id or m.revision_number != m.revision_of_id.revision_number+1):
                 messages.append(_('Inconsistent revision identity or number.'))
+            if m.revision_of_id and active_revisions[m.revision_of_id.id] > 1:
+                messages.append(_('Multiple active verified superseding revisions.'))
             if messages:
                 issues.append(dict(mapping_id=m.id, messages=messages))
         return dict(company_id=f['company_id'], status='complete', executed_at=fields.Datetime.to_string(fields.Datetime.now()),
