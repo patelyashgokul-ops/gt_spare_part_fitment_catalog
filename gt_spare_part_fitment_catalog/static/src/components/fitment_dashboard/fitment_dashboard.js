@@ -1,4 +1,4 @@
-import { Component, onWillStart, onWillDestroy, proxy, useProps } from "@odoo/owl";
+import { Component, onMounted, onWillDestroy, proxy, useProps } from "@odoo/owl";
 import { user } from "@web/core/user";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -16,7 +16,7 @@ export class FitmentDashboard extends Component {
         this.state = proxy({ filters: { company_id: user.activeCompany.id, period: "month", category_id: false, make_id: false, offset: 0 }, data: null, options: null, loading: false, error: false, diagnostics: null, diagnosing: false });
         this.sequence = 0;
         this.destroyed = false;
-        onWillStart(() => this.load(true));
+        onMounted(() => this.load(true));
         onWillDestroy(() => { this.destroyed = true; this.sequence++; });
     }
 
@@ -33,6 +33,15 @@ export class FitmentDashboard extends Component {
 
     get chartMaximum() {
         return Math.max(1, ...(this.state.data?.sales_series || []).flatMap(p => [p.compatible, p.exceptions]));
+    }
+
+    get focus() {
+        return this.props.action?.params?.focus;
+    }
+
+    get sections() {
+        return ["manufacturers", "categories"].includes(this.focus)
+            ? [this.focus] : ["manufacturers", "categories"];
     }
 
     async load(options = false) {
@@ -61,7 +70,10 @@ export class FitmentDashboard extends Component {
         const { name, value } = event.target;
         this.state.filters[name] = ["company_id", "category_id", "make_id"].includes(name) ? (Number(value) || false) : value;
         this.state.filters.offset = 0;
-        if (name === "company_id") this.state.filters.make_id = false;
+        if (name === "company_id") {
+            this.state.filters.make_id = false;
+            this.optionsChanged = true;
+        }
         // Wait for both custom date inputs before sending a custom request.
         if (this.state.filters.period === "custom" && (!this.state.filters.date_from || !this.state.filters.date_to)) {
             this.sequence++;
@@ -69,13 +81,14 @@ export class FitmentDashboard extends Component {
             this.state.loading = false;
             return;
         }
-        return this.load(name === "company_id");
+        return this.load(this.optionsChanged);
     }
 
     async open(key, extra = {}) {
+        const sequence = this.sequence;
         try {
             const action = await this.orm.call("gt.fitment.dashboard", "drill_down", [key, { ...this.state.filters, ...extra }]);
-            if (!this.destroyed) await this.action.doAction(action);
+            if (!this.destroyed && sequence === this.sequence) await this.action.doAction(action);
         } catch {
             this.notification.add(_t("This report is unavailable for the selected filters or your access rights."), { type: "warning" });
         }
@@ -95,10 +108,11 @@ export class FitmentDashboard extends Component {
         }
     }
 
-    async exportCoverage() {
+    async exportCoverage(key = "managed") {
+        const sequence = this.sequence;
         try {
-            const result = await this.orm.call("gt.fitment.dashboard", "export_report", ["managed", { ...this.state.filters }]);
-            if (this.destroyed) return;
+            const result = await this.orm.call("gt.fitment.dashboard", "export_report", [key, { ...this.state.filters }]);
+            if (this.destroyed || sequence !== this.sequence) return;
             const url = URL.createObjectURL(new Blob(["\ufeff", result.content], { type: "text/csv;charset=utf-8" }));
             const link = document.createElement("a");
             link.href = url;

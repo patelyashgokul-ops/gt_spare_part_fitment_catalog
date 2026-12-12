@@ -12,6 +12,7 @@
     .gt_coverage_value { font-size: 36px; display: block; margin: 12px 0; color: #195966; }
     progress { display: block; width: 100%; height: 8px; margin-top: 8px; accent-color: #287c82; }
     .gt_analyses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    .gt_analyses.gt_focus { grid-template-columns: 1fr; }
     .gt_sales_chart { display: flex; overflow-x: auto; gap: 16px; padding: 16px 0; }
     .gt_chart_column { display: flex; flex-direction: column; min-width: 80px; align-items: center; }
     .gt_chart_bars { height: 125px; display: flex; align-items: end; gap: 4px; span { width: 22px; min-height: 1px; } }
