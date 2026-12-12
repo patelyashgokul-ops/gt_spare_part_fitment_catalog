@@ -141,11 +141,14 @@ class FitmentEngine(models.AbstractModel):
             domain &= Domain('product_id.categ_id', 'child_of', category_id)
         profiles = self.env['gt.fitment.part.profile'].search(
             domain, limit=max(1, min(int(limit), 100)), offset=max(0, int(offset)), order='product_id, id')
-        decisions = self._evaluate_batch(profiles.product_id, s)
+        decisions = self._evaluate_resolved(profiles.product_id, s, invalid)
         return [r for r in decisions if state == 'all' or r['state'] == state]
 
     def _evaluate_batch(self, products, selection):
         s, invalid = self._resolve_selection(selection)
+        return self._evaluate_resolved(products, s, invalid)
+
+    def _evaluate_resolved(self, products, s, invalid):
         # Service authorization belongs to the service caller, even if an
         # internal consumer passed recordsets originating in another environment.
         products = self.env['product.product'].browse(products.ids)

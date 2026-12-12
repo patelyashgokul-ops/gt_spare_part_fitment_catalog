@@ -166,12 +166,11 @@ class FitmentDashboard(models.AbstractModel):
     def _events(self, model, f, field, start, end, extra=None):
         domain = [('company_id', '=', f['company_id']), (field, '>=', start), (field, '<', end)] + (extra or [])
         if model in ('gt.fitment.sale.snapshot', 'gt.fitment.history', 'gt.fitment.exception'):
-            product_domain = [('company_id', 'in', [False, f['company_id']])]
+            domain += [('product_id', 'access', 'read')]
             if f.get('category_id'):
-                product_domain += [('categ_id', 'child_of', f['category_id'])]
-            domain += [('product_id', 'in', self._bounded('product.product', product_domain).ids)]
+                domain += [('product_id.categ_id', 'child_of', f['category_id'])]
         if model in ('gt.fitment.sale.snapshot', 'gt.fitment.exception'):
-            domain += [('order_id', 'in', self._bounded('sale.order', [('company_id', '=', f['company_id'])]).ids)]
+            domain += [('order_id.company_id', '=', f['company_id']), ('order_id', 'access', 'read')]
         if f.get('make_id') and model == 'gt.fitment.exception':
             domain += [('vehicle_config_id.make_id', '=', f['make_id'])]
         return domain
@@ -250,7 +249,12 @@ class FitmentDashboard(models.AbstractModel):
             result['imports'] = dict(batches._read_group(self._events(batches._name, f, 'uploaded_at', start, end), ['state'], ['__count']))
             applied = self._events(batches._name, f, 'applied_at', start, end, [('state', '=', 'applied')])
             result['imports_applied'] = batches._read_group(applied, [], ['__count', 'total_rows:sum', 'created_records_count:sum', 'skipped_rows:sum'])[0]
-            result['imports_validated'] = batches.search_count(self._events(batches._name, f, 'validated_at', start, end))
+            validated = self._events(batches._name, f, 'validated_at', start, end, [('error_rows', '=', 0)])
+            result['imports_validated'] = batches.search_count(validated)
+            upload = self._events(batches._name, f, 'uploaded_at', start, end)
+            result['import_rows'] = batches._read_group(upload, [], ['total_rows:sum', 'valid_rows:sum', 'warning_rows:sum', 'duplicate_rows:sum', 'error_rows:sum'])[0]
+            result['import_executions'] = dict(self.env['gt.fitment.import.line']._read_group(
+                [('batch_id', 'any', applied), ('company_id', '=', f['company_id'])], ['execution_state'], ['__count']))
         if rights['sales']:
             domain = self._events('gt.fitment.sale.snapshot', f, 'confirmed_at', start, end)
             snapshots = self._bounded('gt.fitment.sale.snapshot', domain)
@@ -308,14 +312,14 @@ class FitmentDashboard(models.AbstractModel):
     def _payment_holds(self, f):
         if not self._rights()['payment']:
             raise AccessError(_('Payment and sales read access are required.'))
-        transactions = self._bounded('payment.transaction', [('company_id', '=', f['company_id']), ('state', 'in', ['done', 'authorized'])])
-        orders = self._bounded('sale.order', [('company_id', '=', f['company_id']), ('state', 'in', ['draft', 'sent']), ('website_id', '!=', False),
-            ('transaction_ids', 'in', transactions.ids), ('activity_ids.summary', '=', _('Paid order requires fitment review'))])
+        tx_domain = [('company_id', '=', f['company_id']), ('state', 'in', ['done', 'authorized'])]
+        domain = [('company_id', '=', f['company_id']), ('state', 'in', ['draft', 'sent']), ('website_id', '!=', False),
+                  ('transaction_ids', 'any', tx_domain), ('activity_ids.summary', 'in', [_('Paid order requires fitment review'), 'Paid order requires fitment review'])]
         if f.get('category_id'):
-            orders = orders.filtered(lambda o: any(p.categ_id in self.env['product.category'].search([('id', 'child_of', f['category_id'])]) for p in o.order_line.product_id))
+            domain += [('order_line', 'any', [('product_id', 'access', 'read'), ('product_id.categ_id', 'child_of', f['category_id'])])]
         if f.get('make_id'):
-            orders = orders.filtered(lambda o: o.fitment_make_id.id == f['make_id'])
-        return orders
+            domain += [('fitment_vehicle_config_id.make_id', '=', f['make_id'])]
+        return self._bounded('sale.order', domain)
 
     def _report(self, key, f, start, end):
         rights = self._rights()
@@ -327,6 +331,8 @@ class FitmentDashboard(models.AbstractModel):
             d = self._catalog(f)
             if key in profile_keys:
                 records = d['profiles']
+                if key == 'category' and f.get('category_id'):
+                    records = records.filtered(lambda p: p.product_id.categ_id.id == f['category_id'])
                 if key in {'covered', 'uncovered', 'missing'}:
                     records = records.filtered(lambda p: (p.id in d['positive']) == (key == 'covered'))
                 if key in {'required', 'missing'}:
@@ -403,10 +409,15 @@ class FitmentDashboard(models.AbstractModel):
         writer = csv.writer(out)
         if key in {'category', 'manufacturer'}:
             writer.writerow(['Name', 'Managed variants', 'Covered variants', 'Uncovered variants', 'Coverage percent'])
-            for r in service._coverage_rows(d, 'category' if key == 'category' else 'manufacturer'):
+            rows = service._coverage_rows(d, key)
+            if len(rows) > 5000:
+                raise ValidationError(_('Narrow the export to 5,000 groups or fewer.'))
+            for r in rows:
                 writer.writerow([safe_cell(r['name']), r['managed'], r['covered'], r['uncovered'], r['coverage']])
         else:
-            records = service._report(key, f, start, end)
+            records = d['profiles']
+            if key != 'managed':
+                records = records.filtered(lambda p: p.id not in d['positive'] and (key != 'missing' or p.fitment_required))
             if len(records) > 5000:
                 raise ValidationError(_('CSV exports are limited to 5,000 variants. Narrow the filters.'))
             writer.writerow(['Product', 'SKU', 'Company', 'Category', 'Fitment required', 'Verified positive coverage'])
@@ -428,18 +439,22 @@ class FitmentDashboard(models.AbstractModel):
             raise ValidationError(_('On-demand diagnostics are limited to 10,000 mappings. Select a category or manufacturer.'))
         issues = []
         active_revisions = Counter(m.revision_of_id.id for m in mappings if m.active and m.verification_state == 'verified' and m.revision_of_id)
+        def identity(m):
+            return (m.profile_id.id, m.vehicle_type_id.id, m.scope_type, m.vehicle_config_id.id,
+                    m.year_from, m.year_to, m.applicability)
+        identities = Counter(identity(m) for m in mappings if m.active and m.verification_state == 'verified')
         for m in mappings:
             messages = []
             try:
                 m._integrity()
-                if m.active:
-                    self.env['gt.fitment.engine']._validate_mapping_vehicle(m)
             except (ValidationError, AccessError):
                 messages.append(_('Invalid scope, company relationship or inactive parent.'))
+            if m.active and m.id not in d['valid'] and not messages:
+                messages.append(_('Invalid hierarchy or manufacturing years.'))
             if m.active and m.verification_state == 'verified':
-                try:
-                    m._check_conflicts()
-                except ValidationError:
+                # Reuse the full-company interval index, including universal conflicts
+                # outside a selected make. Never probe mappings hidden by user rules.
+                if m.id in d['conflicts'] or identities[identity(m)] > 1:
                     messages.append(_('Contradictory or duplicate verified overlap.'))
                 if not m.verified_by_id or not m.verified_at:
                     messages.append(_('Missing verification metadata.'))
