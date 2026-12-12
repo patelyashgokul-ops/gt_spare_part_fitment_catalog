@@ -11,17 +11,17 @@ editor_vehicle_model,Models maintain,gt.fitment.vehicle.model,group_editor,cru,
 company_vehicle_config,Configurations company isolation,gt.fitment.vehicle.config,,crud,"[('company_id', 'in', company_ids)]"
 user_vehicle_config,Configurations read,gt.fitment.vehicle.config,group_user,r,
 editor_vehicle_config,Configurations maintain,gt.fitment.vehicle.config,group_editor,cru,
-company_part_profile,Fitment Profiles company isolation,gt.fitment.part.profile,,crud,"[('company_id', 'in', company_ids)]"
+company_part_profile,Fitment Profiles company and product isolation,gt.fitment.part.profile,,crud,"[('company_id', 'in', company_ids), ('product_id', 'access', 'read')]"
 user_part_profile,Fitment Profiles read,gt.fitment.part.profile,group_user,r,
 editor_part_profile,Fitment Profiles maintain,gt.fitment.part.profile,group_editor,cru,
-company_fitment_mapping,Fitment Mappings company isolation,gt.fitment.mapping,,crud,"[('company_id', 'in', company_ids)]"
+company_fitment_mapping,Fitment Mappings company and profile isolation,gt.fitment.mapping,,crud,"[('company_id', 'in', company_ids), ('profile_id', 'access', 'read')]"
 user_fitment_mapping,Fitment Mappings read,gt.fitment.mapping,group_user,r,"[('verification_state', '=', 'verified')]"
 editor_fitment_mapping,Fitment Mappings maintain,gt.fitment.mapping,group_editor,cru,
 company_part_reference,Part References company isolation,gt.fitment.reference,,crud,"[('company_id', 'in', company_ids)]"
 user_part_reference,Part References read,gt.fitment.reference,group_user,r,
 editor_part_reference,Part References maintain,gt.fitment.reference,group_editor,cru,
 manager_settings,Company fitment policy settings,gt.fitment.settings,group_manager,cru,
-company_history,History company isolation,gt.fitment.history,,crud,"[('company_id', 'in', company_ids)]"
+company_history,History company and product isolation,gt.fitment.history,,crud,"[('company_id', 'in', company_ids), ('product_id', 'access', 'read')]"
 editor_history,Authorized immutable history,gt.fitment.history,group_editor,r,
 user_finder,Private internal finder,gt.fitment.finder.wizard,group_user,crud,
 owner_finder,Finder ownership,gt.fitment.finder.wizard,,crud,"[('create_uid', '=', user.id), ('company_id', 'in', company_ids)]"

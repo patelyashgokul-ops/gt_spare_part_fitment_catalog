@@ -18,6 +18,7 @@ class ProfileReport(models.Model):
     report_retired = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
     report_reviewed_at = fields.Datetime(compute='_compute_review', groups=PREFIX+'group_editor')
 
+    @api.depends('mapping_ids', 'mapping_ids.active', 'mapping_ids.verification_state', 'mapping_ids.applicability', 'mapping_ids.verified_at', 'mapping_ids.rejected_at')
     def _compute_review(self):
         grouped = defaultdict(list)
         records = self.env['gt.fitment.mapping'].with_context(active_test=False).search([('profile_id', 'in', self.ids)])
@@ -63,6 +64,7 @@ class MappingReport(models.Model):
     report_creation_age = fields.Float(compute='_compute_report_evidence', groups=PREFIX+'group_editor', string='Creation age (days)')
     report_missing_evidence = fields.Char(compute='_compute_report_evidence', groups=PREFIX+'group_editor')
 
+    @api.depends('source_type', 'source_reference', 'verification_notes', 'evidence_attachment_ids', 'company_id.fitment_require_evidence', 'create_date')
     def _compute_report_evidence(self):
         for record in self:
             record.report_creation_age = max(0, (fields.Datetime.now()-record.create_date).total_seconds()/86400) if record.create_date else 0
@@ -82,6 +84,7 @@ class ExceptionReport(models.Model):
     report_pending_hours = fields.Float(compute='_compute_report_age', string='Pending age (hours)')
     report_category_id = fields.Many2one(related='product_id.categ_id')
 
+    @api.depends('state', 'requested_at')
     def _compute_report_age(self):
         for record in self:
             record.report_pending_hours = max(0, (fields.Datetime.now()-record.requested_at).total_seconds()/3600) if record.state == 'requested' and record.requested_at else False
@@ -93,6 +96,7 @@ class HistoryReport(models.Model):
     report_product_snapshot = fields.Char(compute='_compute_report_identity', string='Historical product')
     report_vehicle_snapshot = fields.Char(compute='_compute_report_identity', string='Historical vehicle')
 
+    @api.depends('new_snapshot')
     def _compute_report_identity(self):
         for record in self:
             record.report_product_snapshot = (record.new_snapshot or {}).get('product')

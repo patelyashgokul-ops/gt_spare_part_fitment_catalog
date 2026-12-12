@@ -87,7 +87,8 @@ class FitmentDashboard(models.AbstractModel):
 
     def _catalog(self, f):
         company = f['company_id']
-        products = [('active', '=', True), ('company_id', 'in', [False, company])]
+        products = [('active', '=', True), ('company_id', 'in', [False, company]),
+                    ('fitment_profile_ids', 'any', [('company_id', '=', company), ('active', '=', True)])]
         if f.get('category_id'):
             products += [('categ_id', 'child_of', f['category_id'])]
         # Explicit product search intersects product record rules; a related-field
