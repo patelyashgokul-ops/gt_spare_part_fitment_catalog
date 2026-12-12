@@ -359,8 +359,17 @@ class FitmentDashboard(models.AbstractModel):
             raise ValidationError(_('Invalid report.'))
         records = service._report(key, f, start, end)
         records.check_access('read')
+        prefix = 'gt_spare_part_fitment_catalog.'
+        report_views = {'gt.fitment.part.profile': 'profile', 'gt.fitment.mapping': 'mapping', 'gt.fitment.exception': 'exception',
+                        'gt.fitment.history': 'history', 'gt.fitment.import.batch': 'import', 'gt.fitment.sale.snapshot': 'snapshot'}
+        report = report_views.get(records._name)
+        list_view = self.env.ref(prefix+report+'_report_list', raise_if_not_found=False) if report else False
+        search_view = self.env.ref(prefix+report+'_report_search', raise_if_not_found=False) if report else False
+        views = [(list_view.id if list_view else False, 'list'), (False, 'form')]
+        if report in {'profile', 'exception', 'history', 'import', 'snapshot'}:
+            views += [(self.env.ref(prefix+report+'_report_'+kind).id, kind) for kind in ('graph', 'pivot')]
         return dict(type='ir.actions.act_window', name=_('Fitment Intelligence'), res_model=records._name,
-                    view_mode='list,form', domain=[('id', 'in', records.ids)],
+                    view_mode=','.join(v[1] for v in views), views=views, search_view_id=search_view.id if search_view else False, domain=[('id', 'in', records.ids)],
                     context=dict(allowed_company_ids=[f['company_id']], active_test=False, create=False, delete=False))
 
     @api.model

@@ -1,18 +1,19 @@
-import { Component, onWillStart, onWillDestroy, useState } from "@odoo/owl";
+import { Component, onWillStart, onWillDestroy, proxy, useProps } from "@odoo/owl";
+import { user } from "@web/core/user";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
+import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
 
 export class FitmentDashboard extends Component {
     static template = "gt_spare_part_fitment_catalog.Dashboard";
-    static props = ["*"];
+    props = useProps({ ...standardActionServiceProps });
 
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
-        this.company = useService("company");
-        this.state = useState({ filters: { company_id: this.company.currentCompany.id, period: "month", category_id: false, make_id: false, offset: 0 }, data: null, options: null, loading: false, error: false, diagnostics: null, diagnosing: false });
+        this.state = proxy({ filters: { company_id: user.activeCompany.id, period: "month", category_id: false, make_id: false, offset: 0 }, data: null, options: null, loading: false, error: false, diagnostics: null, diagnosing: false });
         this.sequence = 0;
         this.destroyed = false;
         onWillStart(() => this.load(true));
@@ -28,6 +29,10 @@ export class FitmentDashboard extends Component {
             exceptions: _t("Pending Sales Exceptions"), payment_holds: _t("Paid or Authorized Orders Awaiting Review"),
         };
         return Object.entries(this.state.data?.counts || {}).map(([key, value]) => ({ key, value, label: labels[key] }));
+    }
+
+    get chartMaximum() {
+        return Math.max(1, ...(this.state.data?.sales_series || []).flatMap(p => [p.compatible, p.exceptions]));
     }
 
     async load(options = false) {
