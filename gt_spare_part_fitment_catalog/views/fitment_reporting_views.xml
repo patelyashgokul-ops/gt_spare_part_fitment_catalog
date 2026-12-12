@@ -7,7 +7,7 @@
   <record id="profile_report_list" model="ir.ui.view">
     <field name="name">gt.fitment.part.profile.report.list</field><field name="model">gt.fitment.part.profile</field><field name="priority">25</field>
     <field name="arch" type="xml"><list create="false" edit="false" delete="false">
-      <field name="product_id"/><field name="report_sku"/><field name="company_id"/><field name="report_category_id"/><field name="fitment_required"/>
+      <field name="product_id"/><field name="report_sku"/><field name="company_id"/><field name="report_category_id"/><field name="fitment_required"/><field name="report_usable_positive"/>
       <field name="report_total" groups="gt_spare_part_fitment_catalog.group_editor"/><field name="report_draft" groups="gt_spare_part_fitment_catalog.group_editor"/><field name="report_negative" groups="gt_spare_part_fitment_catalog.group_editor"/><field name="report_rejected" groups="gt_spare_part_fitment_catalog.group_editor"/><field name="report_retired" groups="gt_spare_part_fitment_catalog.group_editor"/><field name="report_reviewed_at" groups="gt_spare_part_fitment_catalog.group_editor"/><field name="report_condition" groups="gt_spare_part_fitment_catalog.group_editor"/>
       <button name="action_report_product" type="object" string="Product" icon="fa-external-link"/><button name="action_report_mappings" type="object" string="Mappings" icon="fa-list"/>
     </list></field>

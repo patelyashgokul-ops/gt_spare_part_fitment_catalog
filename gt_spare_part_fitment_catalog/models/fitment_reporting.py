@@ -10,6 +10,7 @@ class ProfileReport(models.Model):
 
     report_category_id = fields.Many2one(related='product_id.categ_id', store=True, index=True)
     report_sku = fields.Char(related='product_id.default_code')
+    report_usable_positive = fields.Boolean(compute='_compute_report_coverage', string='Usable verified positive fitment')
     report_condition = fields.Char(compute='_compute_review', groups=PREFIX+'group_editor')
     report_total = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
     report_draft = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
@@ -17,6 +18,16 @@ class ProfileReport(models.Model):
     report_rejected = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
     report_retired = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
     report_reviewed_at = fields.Datetime(compute='_compute_review', groups=PREFIX+'group_editor')
+
+    @api.depends('mapping_ids', 'mapping_ids.active', 'mapping_ids.verification_state', 'mapping_ids.applicability', 'active', 'product_id.active')
+    def _compute_report_coverage(self):
+        service = self.env['gt.fitment.dashboard']
+        for company in self.company_id:
+            profiles = self.filtered(lambda p: p.company_id == company)
+            scoped, filters, start, end = service._scope({'company_id':company.id})
+            data = scoped._catalog(filters, only_profiles=profiles.ids)
+            for p in profiles:
+                p.report_usable_positive = p.id in data['positive']
 
     @api.depends('mapping_ids', 'mapping_ids.active', 'mapping_ids.verification_state', 'mapping_ids.applicability', 'mapping_ids.verified_at', 'mapping_ids.rejected_at')
     def _compute_review(self):
@@ -41,8 +52,12 @@ class ProfileReport(models.Model):
                 p.report_condition = _('Draft evidence awaiting review')
             elif not any(m.active and m.verification_state == 'verified' and m.applicability == 'compatible' for m in rows):
                 p.report_condition = _('No verified positive mapping; negative evidence may be intentional')
+            elif p.report_usable_positive:
+                p.report_condition = _('Usable verified positive fitment')
             else:
-                p.report_condition = _('Positive evidence exists; check scope and integrity before use')
+                service, filters, start, end = self.env['gt.fitment.dashboard']._scope({'company_id':p.company_id.id})
+                data = service._catalog(filters, only_profiles=[p.id])
+                p.report_condition = _('Unresolved contradictory positive evidence') if any(m.id in data['conflicts'] for m in rows) else _('Positive evidence has invalid or inactive scope, or incomplete verification metadata')
 
     def action_report_product(self):
         self.ensure_one()

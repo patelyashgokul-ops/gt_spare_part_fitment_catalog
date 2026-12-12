@@ -85,12 +85,14 @@ class FitmentDashboard(models.AbstractModel):
             raise ValidationError(_('Report exceeds the safety limit. Narrow the catalog filters.'))
         return records
 
-    def _catalog(self, f):
+    def _catalog(self, f, only_profiles=None):
         company = f['company_id']
         products = [('active', '=', True), ('company_id', 'in', [False, company]),
                     ('fitment_profile_ids', 'any', [('company_id', '=', company), ('active', '=', True)])]
         if f.get('category_id'):
             products += [('categ_id', 'child_of', f['category_id'])]
+        if only_profiles is not None:
+            products += [('fitment_profile_ids', 'any', [('id', 'in', only_profiles), ('company_id', '=', company)])]
         # Explicit product search intersects product record rules; a related-field
         # domain alone does not enforce the related model's access policy.
         product_ids = self._bounded('product.product', products).ids
@@ -441,6 +443,10 @@ class FitmentDashboard(models.AbstractModel):
                     messages.append(_('Contradictory or duplicate verified overlap.'))
                 if not m.verified_by_id or not m.verified_at:
                     messages.append(_('Missing verification metadata.'))
+                try:
+                    m._validate_evidence()
+                except (ValidationError, AccessError):
+                    messages.append(_('Required verification evidence is incomplete, invalid or inaccessible.'))
             if m.superseded_by_id and (m.active or m.superseded_by_id.revision_of_id != m):
                 messages.append(_('Inconsistent superseding revision chain.'))
             if m.revision_of_id and (m.revision_of_id.profile_id != m.profile_id or m.revision_of_id.company_id != m.company_id or m.revision_number != m.revision_of_id.revision_number+1):
