@@ -59,12 +59,16 @@ class FitmentDashboard(models.AbstractModel):
             'quarter': (today.replace(month=((today.month-1)//3)*3+1, day=1), today),
             'year': (today.replace(month=1, day=1), today),
         }
+        if not isinstance(period, str):
+            raise ValidationError(_('Unsupported reporting period.'))
         if period == 'custom':
+            if any(not isinstance(f.get(key), str) or len(f[key]) != 10 for key in ('date_from', 'date_to')):
+                raise ValidationError(_('Use YYYY-MM-DD dates.'))
             try:
                 start, end = (fields.Date.to_date(f.get(k)) for k in ('date_from', 'date_to'))
             except (ValueError, TypeError):
                 raise ValidationError(_('Choose valid reporting dates.')) from None
-            if not start or not end or start > end or (end-start).days > 730:
+            if not start or not end or start.year < 2 or end.year >= 9999 or start > end or (end-start).days > 730:
                 raise ValidationError(_('Use an ordered reporting range of at most 731 days.'))
         elif period in ranges:
             start, end = ranges[period]
@@ -402,7 +406,7 @@ class FitmentDashboard(models.AbstractModel):
     @api.model
     def export_report(self, key, filters=None):
         service, f, start, end = self._scope(filters)
-        if key not in {'managed', 'uncovered', 'missing', 'category', 'manufacturer'}:
+        if not isinstance(key, str) or key not in {'managed', 'uncovered', 'missing', 'category', 'manufacturer'}:
             raise ValidationError(_('Choose a catalog coverage report for CSV export.'))
         d = service._catalog(f)
         out = io.StringIO(newline='')

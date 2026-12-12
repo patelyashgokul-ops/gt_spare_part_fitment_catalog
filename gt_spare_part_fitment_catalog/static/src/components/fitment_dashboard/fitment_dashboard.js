@@ -58,7 +58,10 @@ export class FitmentDashboard extends Component {
             ]);
             if (this.destroyed || sequence !== this.sequence) return;
             this.state.data = data;
-            if (choices) this.state.options = choices;
+            if (choices) {
+                this.state.options = choices;
+                this.optionsChanged = false;
+            }
         } catch {
             if (!this.destroyed && sequence === this.sequence) this.state.error = _t("Dashboard unavailable. Check the filters and your access, then refresh. No successful totals are available.");
         } finally {
