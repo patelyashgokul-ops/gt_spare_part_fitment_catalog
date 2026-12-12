@@ -401,7 +401,8 @@ class FitmentDashboard(models.AbstractModel):
             views += [(self.env.ref(prefix+report+'_report_'+kind).id, kind) for kind in ('graph', 'pivot')]
         return dict(type='ir.actions.act_window', name=_('Fitment Intelligence'), res_model=records._name,
                     view_mode=','.join(v[1] for v in views), views=views, search_view_id=search_view.id if search_view else False, domain=[('id', 'in', records.ids)],
-                    context=dict(allowed_company_ids=[f['company_id']], active_test=False, create=False, delete=False))
+                    context=dict(allowed_company_ids=[f['company_id']], fitment_report_make=f.get('make_id') or False,
+                                 active_test=False, create=False, delete=False))
 
     @api.model
     def export_report(self, key, filters=None):

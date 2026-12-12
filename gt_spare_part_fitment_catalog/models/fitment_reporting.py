@@ -11,6 +11,7 @@ class ProfileReport(models.Model):
     report_category_id = fields.Many2one(related='product_id.categ_id', store=True, index=True)
     report_sku = fields.Char(related='product_id.default_code')
     report_usable_positive = fields.Boolean(compute='_compute_report_coverage', string='Usable verified positive fitment')
+    report_conflicting = fields.Boolean(compute='_compute_report_coverage', groups=PREFIX+'group_editor')
     report_condition = fields.Char(compute='_compute_review', groups=PREFIX+'group_editor')
     report_total = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
     report_draft = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
@@ -19,20 +20,28 @@ class ProfileReport(models.Model):
     report_retired = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
     report_reviewed_at = fields.Datetime(compute='_compute_review', groups=PREFIX+'group_editor')
 
+    @api.depends_context('uid', 'company', 'fitment_report_make')
     @api.depends('mapping_ids', 'mapping_ids.active', 'mapping_ids.verification_state', 'mapping_ids.applicability', 'active', 'product_id.active')
     def _compute_report_coverage(self):
         service = self.env['gt.fitment.dashboard']
+        self.report_usable_positive = self.report_conflicting = False
         for company in self.company_id:
             profiles = self.filtered(lambda p: p.company_id == company)
-            scoped, filters, start, end = service._scope({'company_id':company.id})
+            scoped, filters, start, end = service._scope({'company_id': company.id, 'make_id': self.env.context.get('fitment_report_make')})
             data = scoped._catalog(filters, only_profiles=profiles.ids)
+            conflicts = {m.profile_id.id for m in data['mappings'] if m.id in data['conflicts']}
             for p in profiles:
                 p.report_usable_positive = p.id in data['positive']
+                p.report_conflicting = p.id in conflicts
 
+    @api.depends_context('uid', 'company', 'fitment_report_make')
     @api.depends('mapping_ids', 'mapping_ids.active', 'mapping_ids.verification_state', 'mapping_ids.applicability', 'mapping_ids.verified_at', 'mapping_ids.rejected_at')
     def _compute_review(self):
         grouped = defaultdict(list)
         records = self.env['gt.fitment.mapping'].with_context(active_test=False).search([('profile_id', 'in', self.ids)])
+        make = self.env.context.get('fitment_report_make')
+        if make:
+            records = records.filtered(lambda m: m.scope_type == 'exact' and m.vehicle_config_id.make_id.id == make)
         for m in records:
             grouped[m.profile_id.id].append(m)
         for p in self:
@@ -55,9 +64,7 @@ class ProfileReport(models.Model):
             elif p.report_usable_positive:
                 p.report_condition = _('Usable verified positive fitment')
             else:
-                service, filters, start, end = self.env['gt.fitment.dashboard']._scope({'company_id':p.company_id.id})
-                data = service._catalog(filters, only_profiles=[p.id])
-                p.report_condition = _('Unresolved contradictory positive evidence') if any(m.id in data['conflicts'] for m in rows) else _('Positive evidence has invalid or inactive scope, or incomplete verification metadata')
+                p.report_condition = _('Unresolved contradictory positive evidence') if p.report_conflicting else _('Positive evidence has invalid or inactive scope, or incomplete verification metadata')
 
     def action_report_product(self):
         self.ensure_one()
@@ -78,10 +85,14 @@ class MappingReport(models.Model):
     report_category_id = fields.Many2one(related='profile_id.product_id.categ_id')
     report_creation_age = fields.Float(compute='_compute_report_evidence', groups=PREFIX+'group_editor', string='Creation age (days)')
     report_missing_evidence = fields.Char(compute='_compute_report_evidence', groups=PREFIX+'group_editor')
+    report_has_reference = fields.Boolean(compute='_compute_report_evidence', groups=PREFIX+'group_editor', string='Reference supplied')
+    report_has_attachment = fields.Boolean(compute='_compute_report_evidence', groups=PREFIX+'group_editor', string='Attachment supplied')
 
     @api.depends('source_type', 'source_reference', 'verification_notes', 'evidence_attachment_ids', 'company_id.fitment_require_evidence', 'create_date')
     def _compute_report_evidence(self):
         for record in self:
+            record.report_has_reference = bool((record.source_reference or '').strip())
+            record.report_has_attachment = bool(record.evidence_attachment_ids)
             record.report_creation_age = max(0, (fields.Datetime.now()-record.create_date).total_seconds()/86400) if record.create_date else 0
             try:
                 record._validate_evidence()

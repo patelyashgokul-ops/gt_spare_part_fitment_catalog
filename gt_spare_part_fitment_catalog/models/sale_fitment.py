@@ -433,7 +433,7 @@ class FitmentException(models.Model):
         return dict(company=order.company_id.id, order=order.id, line=line.id, customer=order.partner_id.id,
                     customer_name=order.partner_id.display_name, product=line.product_id.id, product_name=line.product_id.display_name,
                     sku=line.product_id.default_code, quantity=line.product_uom_qty, uom=line.product_uom_id.id, uom_name=line.product_uom_id.display_name,
-                    vehicle=vehicle.id, vehicle_name=vehicle.name, make=vehicle.make_id.name, make_id=vehicle.make_id.id, model=vehicle.model_id.name,
+                    vehicle=vehicle.id, vehicle_name=vehicle.name, make=vehicle.make_id.name, model=vehicle.model_id.name,
                     year=order.fitment_manufacturing_year, qualifiers={k: vehicle[k] for k in QUALIFIERS},
                     vehicle_active=vehicle.active, vehicle_range=[vehicle.year_from, vehicle.year_to],
                     policy=order._fitment_policy(), profile=profile.id, required=profile.fitment_required if profile else False,
@@ -577,6 +577,8 @@ class SaleSnapshot(models.Model):
         if line.order_id.state != 'sale':
             raise AccessError(_('A confirmed order is required.'))
         snapshot = self.env['gt.fitment.exception']._context_snapshot(line, decision)
+        # Keep the existing exception fingerprint stable across upgrades.
+        snapshot['make_id'] = line.order_id.fitment_vehicle_config_id.make_id.id
         snapshot['decision'] = decision
         snapshot['exception'] = {'reference': exception.name, 'requested_by': exception.requested_by_id.id,
             'approved_by': exception.approved_by_id.id, 'approved_at': str(exception.approved_at), 'reason': exception.approval_reason,

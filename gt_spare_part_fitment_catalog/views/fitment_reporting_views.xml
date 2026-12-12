@@ -102,6 +102,8 @@
         <field name="create_date"/>
         <field name="report_creation_age" groups="gt_spare_part_fitment_catalog.group_editor"/>
         <field name="report_missing_evidence" groups="gt_spare_part_fitment_catalog.group_editor"/>
+        <field name="report_has_reference" groups="gt_spare_part_fitment_catalog.group_editor"/>
+        <field name="report_has_attachment" groups="gt_spare_part_fitment_catalog.group_editor"/>
       </list>
     </field>
   </record>
