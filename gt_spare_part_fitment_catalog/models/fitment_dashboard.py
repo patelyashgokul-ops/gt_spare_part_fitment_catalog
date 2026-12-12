@@ -165,7 +165,9 @@ class FitmentDashboard(models.AbstractModel):
     def _rights(self):
         return dict(editor=self.env.user.has_group(PREFIX+'group_editor'), manager=self.env.user.has_group(PREFIX+'group_manager'),
                     sales=self.env['sale.order'].has_access('read') and self.env['gt.fitment.sale.snapshot'].has_access('read'),
-                    payment=self.env['sale.order'].has_access('read') and self.env['payment.transaction'].has_access('read'))
+                    payment=self.env['sale.order'].has_access('read')
+                    and self.env['sale.order'].has_field_access(self.env['sale.order']._fields['transaction_ids'], 'read')
+                    and self.env['payment.transaction'].has_access('read'))
 
     def _events(self, model, f, field, start, end, extra=None):
         domain = [('company_id', '=', f['company_id']), (field, '>=', start), (field, '<', end)] + (extra or [])
