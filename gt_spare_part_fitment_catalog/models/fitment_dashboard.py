@@ -249,27 +249,32 @@ class FitmentDashboard(models.AbstractModel):
             snapshots = self._bounded('gt.fitment.sale.snapshot', domain)
             # History identities stay in decision_snapshot. Do not join mutable
             # vehicle masters to reinterpret old confirmation decisions.
+            legacy_unclassified = 0
             if f.get('make_id'):
-                snapshots = snapshots.filtered(lambda s: s.decision_snapshot.get('selection', {}).get('make_id') == f['make_id'])
+                legacy_unclassified = len(snapshots.filtered(lambda s: not s.decision_snapshot.get('make_id')))
+                snapshots = snapshots.filtered(lambda s: s.decision_snapshot.get('make_id') == f['make_id'])
             relevant = snapshots.filtered(lambda s: s.fitment_result != 'not_required')
             result['sales'] = dict(lines=len(relevant), orders=len(relevant.order_id), products=len(relevant.product_id),
                 events=len(set(relevant.mapped('confirmation_event_reference'))),
                 compatible=len(relevant.filtered(lambda s: s.fitment_result == 'compatible' and not s.exception_reference)),
-                exceptions=len(relevant.filtered('exception_reference')))
+                exceptions=len(relevant.filtered('exception_reference')),
+                vehicles=len({s.decision_snapshot.get('vehicle') for s in relevant if s.decision_snapshot.get('vehicle')}),
+                legacy_manufacturer_unclassified=legacy_unclassified)
             days = (fields.Date.to_date(f['date_to'])-fields.Date.to_date(f['date_from'])).days+1
             grouping = 'day' if days <= 31 else 'week' if days <= 180 else 'month'
             def bucket(dt):
                 day = fields.Datetime.context_timestamp(self, dt).date()
                 return day if grouping == 'day' else day-timedelta(days=day.weekday()) if grouping == 'week' else day.replace(day=1)
             series = {}
-            day = bucket(start+timedelta(hours=12))
+            day = fields.Date.to_date(f['date_from'])
+            day = day if grouping == 'day' else day-timedelta(days=day.weekday()) if grouping == 'week' else day.replace(day=1)
             final = fields.Date.to_date(f['date_to'])
             while day <= final:
                 series[str(day)] = dict(period=str(day), compatible=0, exceptions=0)
                 day += relativedelta(months=1) if grouping == 'month' else timedelta(days=7 if grouping == 'week' else 1)
             for snapshot in relevant:
                 key = str(bucket(snapshot.confirmed_at))
-                if key in series:
+                if key in series and (snapshot.exception_reference or snapshot.fitment_result == 'compatible'):
                     series[key]['exceptions' if snapshot.exception_reference else 'compatible'] += 1
             result['sales_series'] = list(series.values())
             result['sales_grouping'] = grouping
@@ -343,7 +348,10 @@ class FitmentDashboard(models.AbstractModel):
             model, field = ('gt.fitment.sale.snapshot', 'confirmed_at') if key == 'sales' else ('gt.fitment.exception', 'requested_at')
             if key != 'sales':
                 start, end = datetime(1900,1,1), datetime(2200,1,1)
-            return self._bounded(model, self._events(model, f, field, start, end, [('state', '=', 'requested')] if key == 'exceptions' else []))
+            records = self._bounded(model, self._events(model, f, field, start, end, [('state', '=', 'requested')] if key == 'exceptions' else []))
+            if key == 'sales':
+                records = records.filtered(lambda s: s.fitment_result != 'not_required' and (not f.get('make_id') or s.decision_snapshot.get('make_id') == f['make_id']))
+            return records
         if key in {'imports', 'import_failures', 'history'}:
             if not rights['editor']:
                 raise AccessError(_('Catalog reviewer access is required.'))

@@ -433,7 +433,7 @@ class FitmentException(models.Model):
         return dict(company=order.company_id.id, order=order.id, line=line.id, customer=order.partner_id.id,
                     customer_name=order.partner_id.display_name, product=line.product_id.id, product_name=line.product_id.display_name,
                     sku=line.product_id.default_code, quantity=line.product_uom_qty, uom=line.product_uom_id.id, uom_name=line.product_uom_id.display_name,
-                    vehicle=vehicle.id, vehicle_name=vehicle.name, make=vehicle.make_id.name, model=vehicle.model_id.name,
+                    vehicle=vehicle.id, vehicle_name=vehicle.name, make=vehicle.make_id.name, make_id=vehicle.make_id.id, model=vehicle.model_id.name,
                     year=order.fitment_manufacturing_year, qualifiers={k: vehicle[k] for k in QUALIFIERS},
                     vehicle_active=vehicle.active, vehicle_range=[vehicle.year_from, vehicle.year_to],
                     policy=order._fitment_policy(), profile=profile.id, required=profile.fitment_required if profile else False,
