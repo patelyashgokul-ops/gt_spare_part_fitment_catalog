@@ -24,8 +24,13 @@
           'views/phase3_views.xml',
           'security/garage_security.xml',
           'views/website_fitment_views.xml',
-          'views/website_fitment_templates.xml'],
- 'assets': {'web.assets_frontend': [
+          'views/website_fitment_templates.xml',
+          'views/fitment_reporting_views.xml'],
+ 'assets': {'web.assets_backend': [
+     'gt_spare_part_fitment_catalog/static/src/components/fitment_dashboard/fitment_dashboard.js',
+     'gt_spare_part_fitment_catalog/static/src/components/fitment_dashboard/fitment_dashboard.xml',
+     'gt_spare_part_fitment_catalog/static/src/components/fitment_dashboard/fitment_dashboard.scss'],
+     'web.assets_frontend': [
      'gt_spare_part_fitment_catalog/static/src/js/fitment.js',
      'gt_spare_part_fitment_catalog/static/src/scss/fitment.scss']},
  'installable': True,

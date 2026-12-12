@@ -1,0 +1,99 @@
+"""Read-only report columns on source models; no duplicate reporting tables."""
+from collections import defaultdict
+from odoo import api, fields, models, _
+from odoo.exceptions import AccessError, ValidationError
+from .catalog_base import PREFIX
+
+
+class ProfileReport(models.Model):
+    _inherit = 'gt.fitment.part.profile'
+
+    report_category_id = fields.Many2one(related='product_id.categ_id', store=True, index=True)
+    report_sku = fields.Char(related='product_id.default_code')
+    report_condition = fields.Char(compute='_compute_review', groups=PREFIX+'group_editor')
+    report_total = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
+    report_draft = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
+    report_negative = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
+    report_rejected = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
+    report_retired = fields.Integer(compute='_compute_review', groups=PREFIX+'group_editor')
+    report_reviewed_at = fields.Datetime(compute='_compute_review', groups=PREFIX+'group_editor')
+
+    def _compute_review(self):
+        grouped = defaultdict(list)
+        records = self.env['gt.fitment.mapping'].with_context(active_test=False).search([('profile_id', 'in', self.ids)])
+        for m in records:
+            grouped[m.profile_id.id].append(m)
+        for p in self:
+            rows = grouped[p.id]
+            p.report_total = len(rows)
+            p.report_draft = sum(m.active and m.verification_state == 'draft' for m in rows)
+            p.report_negative = sum(m.active and m.verification_state == 'verified' and m.applicability == 'incompatible' for m in rows)
+            p.report_rejected = sum(m.verification_state == 'rejected' for m in rows)
+            p.report_retired = sum(not m.active for m in rows)
+            dates = [date for m in rows for date in (m.verified_at, m.rejected_at) if date]
+            p.report_reviewed_at = max(dates) if dates else False
+            if not rows:
+                p.report_condition = _('No mapping exists')
+            elif all(not m.active or m.verification_state == 'rejected' for m in rows):
+                p.report_condition = _('Only rejected or retired mappings')
+            elif all(m.verification_state == 'draft' for m in rows if m.active):
+                p.report_condition = _('Draft evidence awaiting review')
+            elif not any(m.active and m.verification_state == 'verified' and m.applicability == 'compatible' for m in rows):
+                p.report_condition = _('No verified positive mapping; negative evidence may be intentional')
+            else:
+                p.report_condition = _('Positive evidence exists; check scope and integrity before use')
+
+    def action_report_product(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.product_id.check_access('read')
+        return dict(type='ir.actions.act_window', res_model='product.product', res_id=self.product_id.id, view_mode='form')
+
+    def action_report_mappings(self):
+        self.ensure_one()
+        self.check_access('read')
+        return dict(type='ir.actions.act_window', res_model='gt.fitment.mapping', view_mode='list,form',
+                    domain=[('profile_id','=',self.id), ('company_id','=',self.company_id.id)], context=dict(active_test=False))
+
+
+class MappingReport(models.Model):
+    _inherit = 'gt.fitment.mapping'
+
+    report_category_id = fields.Many2one(related='profile_id.product_id.categ_id')
+    report_creation_age = fields.Float(compute='_compute_report_evidence', groups=PREFIX+'group_editor', string='Creation age (days)')
+    report_missing_evidence = fields.Char(compute='_compute_report_evidence', groups=PREFIX+'group_editor')
+
+    def _compute_report_evidence(self):
+        for record in self:
+            record.report_creation_age = max(0, (fields.Datetime.now()-record.create_date).total_seconds()/86400) if record.create_date else 0
+            try:
+                record._validate_evidence()
+            except AccessError:
+                record.report_missing_evidence = _('Evidence is inaccessible')
+            except ValidationError as error:
+                record.report_missing_evidence = str(error)
+            else:
+                record.report_missing_evidence = False
+
+
+class ExceptionReport(models.Model):
+    _inherit = 'gt.fitment.exception'
+
+    report_pending_hours = fields.Float(compute='_compute_report_age', string='Pending age (hours)')
+    report_category_id = fields.Many2one(related='product_id.categ_id')
+
+    def _compute_report_age(self):
+        for record in self:
+            record.report_pending_hours = max(0, (fields.Datetime.now()-record.requested_at).total_seconds()/3600) if record.state == 'requested' and record.requested_at else False
+
+
+class HistoryReport(models.Model):
+    _inherit = 'gt.fitment.history'
+
+    report_product_snapshot = fields.Char(compute='_compute_report_identity', string='Historical product')
+    report_vehicle_snapshot = fields.Char(compute='_compute_report_identity', string='Historical vehicle')
+
+    def _compute_report_identity(self):
+        for record in self:
+            record.report_product_snapshot = (record.new_snapshot or {}).get('product')
+            record.report_vehicle_snapshot = (record.new_snapshot or {}).get('vehicle')

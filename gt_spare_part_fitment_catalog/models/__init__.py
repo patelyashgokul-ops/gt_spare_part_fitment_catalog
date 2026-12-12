@@ -22,3 +22,5 @@ from . import phase3_integration
 from . import website_fitment
 from . import fitment_garage
 from . import website_sale_fitment
+from . import fitment_dashboard
+from . import fitment_reporting
