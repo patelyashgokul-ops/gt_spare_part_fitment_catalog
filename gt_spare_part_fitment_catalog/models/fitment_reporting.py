@@ -101,3 +101,20 @@ class HistoryReport(models.Model):
         for record in self:
             record.report_product_snapshot = (record.new_snapshot or {}).get('product')
             record.report_vehicle_snapshot = (record.new_snapshot or {}).get('vehicle')
+
+
+class OperationalHoldReport(models.Model):
+    _inherit = 'sale.order'
+
+    report_payment_states = fields.Char(compute='_compute_report_payment', groups='base.group_system', string='Recorded payment states')
+    report_hold_created_at = fields.Datetime(compute='_compute_report_payment', groups='base.group_system', string='Fitment hold created')
+    report_hold_reviewers = fields.Char(compute='_compute_report_payment', groups='base.group_system', string='Hold reviewers')
+
+    def _compute_report_payment(self):
+        self.env['payment.transaction'].check_access('read')
+        for order in self:
+            order.transaction_ids.check_access('read')
+            order.report_payment_states = ', '.join(sorted(set(order.transaction_ids.mapped('state'))))
+            holds = order.activity_ids.filtered(lambda a: a.summary == _('Paid order requires fitment review'))
+            order.report_hold_created_at = min(holds.mapped('create_date')) if holds else False
+            order.report_hold_reviewers = ', '.join(holds.user_id.mapped('display_name'))

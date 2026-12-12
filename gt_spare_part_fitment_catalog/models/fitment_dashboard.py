@@ -381,6 +381,8 @@ class FitmentDashboard(models.AbstractModel):
                         'gt.fitment.history': 'history', 'gt.fitment.import.batch': 'import', 'gt.fitment.sale.snapshot': 'snapshot'}
         report = report_views.get(records._name)
         list_view = self.env.ref(prefix+report+'_report_list', raise_if_not_found=False) if report else False
+        if key == 'payment_holds':
+            list_view = self.env.ref(prefix+'payment_hold_report_list')
         search_view = self.env.ref(prefix+report+'_report_search', raise_if_not_found=False) if report else False
         views = [(list_view.id if list_view else False, 'list'), (False, 'form')]
         if report in {'profile', 'exception', 'history', 'import', 'snapshot'}:
