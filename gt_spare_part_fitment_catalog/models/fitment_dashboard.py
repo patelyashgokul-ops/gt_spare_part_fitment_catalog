@@ -211,7 +211,7 @@ class FitmentDashboard(models.AbstractModel):
 
     @api.model
     def get_options(self, company_id=None):
-        service, f, _, _ = self._scope({'company_id': company_id or self.env.company.id})
+        service, f, start, end = self._scope({'company_id': company_id or self.env.company.id})
         return dict(companies=[dict(id=c.id, name=c.display_name) for c in self.env.companies if c in self.env.user.company_ids],
                     categories=service.env['product.category'].search_read([], ['display_name'], limit=100, order='complete_name'),
                     makes=service.env['gt.fitment.vehicle.make'].search_read([('company_id','=',f['company_id'])], ['display_name'], limit=100, order='name'))
@@ -404,7 +404,7 @@ class FitmentDashboard(models.AbstractModel):
 
     @api.model
     def diagnose(self, filters=None):
-        service, f, _, _ = self._scope(filters)
+        service, f, start, end = self._scope(filters)
         if not service._rights()['manager']:
             raise AccessError(_('Only a fitment manager can run integrity diagnostics.'))
         return service._diagnose(f)
